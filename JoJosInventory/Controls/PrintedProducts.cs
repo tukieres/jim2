@@ -1,6 +1,7 @@
 ﻿using JoJosInventory.Classes;
 using System.Data;
 using JoJosInventory.Data;
+using JoJosInventory.Froms;
 
 namespace JoJosInventory.Controls
 {
@@ -14,10 +15,12 @@ namespace JoJosInventory.Controls
 
         public PrintedProducts()
         {
+            this.AutoScaleMode = AutoScaleMode.Dpi;
             InitializeComponent();
             dgv.AllowUserToAddRows = false;
             dgv.RowHeadersVisible = false;
             searchFilters();
+            lookup.event_UpdateLookUp += lookup_events_Lookup;
             cmbCategory.DataSource = lookup.RawCategories;
             cmbSku.DataSource = lookup.RawSku;
             cmbCity.DataSource = lookup.City;
@@ -50,6 +53,14 @@ namespace JoJosInventory.Controls
             btnColumn.UseColumnTextForButtonValue = true;
             dgv.Columns.Add(btnColumn);
 
+            DataGridViewButtonColumn btnColumn2 = new DataGridViewButtonColumn();
+            btnColumn2.Name = "Lost";
+            btnColumn2.HeaderText = "Damage";
+            btnColumn2.Text = "Report";
+            btnColumn2.UseColumnTextForButtonValue = true;
+            dgv.Columns.Add(btnColumn2);
+
+
             dgv.Columns["ToDelete"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
             dgv.Columns["StockQuantity"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
 
@@ -65,21 +76,53 @@ namespace JoJosInventory.Controls
             dgv.Columns["StockQuantity"].ReadOnly = true;
             dgv.Columns["FullDescription"].ReadOnly = true;
             dgv.Columns["Edit"].ReadOnly = false;
+            dgv.Columns["Lost"].ReadOnly = false;
 
             dgv_Resize();
+        }
+
+        private void lookup_events_Lookup(object sender, EventArgs e)
+        {
+            SetCmbs();
+            ClearCmbs();
+
+        }
+        private void SetCmbs()
+        {
+            string s = cmbCategory.Text;
+            cmbCategory.DataSource = new BindingSource(lookup.RawCategories, null);
+            cmbCategory.DisplayMember = "Value";
+            cmbCategory.Text = s;
+
+            s = cmbSku.Text;
+            cmbSku.DataSource = new BindingSource(lookup.RawSku, null);
+            cmbSku.DisplayMember = "Value";
+            cmbSku.Text = s;
+
+            s = cmbCity.Text;
+            cmbCity.DataSource = new BindingSource(lookup.City, null);
+            cmbCity.DisplayMember = "Value";
+            cmbCity.Text = s;
+
+        }
+        private void ClearCmbs()
+        {
+            cmbCategory.Text = string.Empty;
+            cmbSku.Text = string.Empty;
+            cmbCity.Text = string.Empty;            
         }
         private void btnExpand_Click(object sender, EventArgs e)
         {
             if (expanded)
             {
-                pnSearch.Height = 49;
+                pnSearch.Height = 37;
                 expanded = false;
                 btnExpand.ImageIndex = 1;
 
             }
             else
             {
-                pnSearch.Height = 194;
+                pnSearch.Height = 144;
                 expanded = true;
                 btnExpand.ImageIndex = 0;
             }
@@ -111,12 +154,13 @@ namespace JoJosInventory.Controls
                 int width = dgv.Width - 21;
                 dgv.Columns["ToDelete"].Width = (int)(width * (0.05));
                 dgv.Columns["Id"].Width = 1;
-                dgv.Columns["Name"].Width = (int)(width * (0.15));
-                dgv.Columns["Sku"].Width = (int)(width * (0.10));
-                dgv.Columns["City"].Width = (int)(width * (0.15));
-                dgv.Columns["StockQuantity"].Width = (int)(width * (0.10));
-                dgv.Columns["FullDescription"].Width = (int)(width * (0.35));
-                dgv.Columns["Edit"].Width = (int)(width * (0.10));
+                dgv.Columns["Name"].Width = (int)(width * (0.14));
+                dgv.Columns["Sku"].Width = (int)(width * (0.09));
+                dgv.Columns["City"].Width = (int)(width * (0.13));
+                dgv.Columns["StockQuantity"].Width = (int)(width * (0.09));
+                dgv.Columns["FullDescription"].Width = (int)(width * (0.32));
+                dgv.Columns["Edit"].Width = (int)(width * (0.08));
+                dgv.Columns["Lost"].Width = (int)(width * (0.08));
             }
         }
 
@@ -135,23 +179,18 @@ namespace JoJosInventory.Controls
                 this.Parent.Controls.Add(ppe);
                 this.Parent.Controls.Remove(this);
 
-                /*int Id = Convert.ToInt32(dgv.Rows[e.RowIndex].Cells["Id"].Value);
+            }
+
+            if (e.ColumnIndex == dgv.Columns["Lost"].Index && e.RowIndex >= 0)
+            {
+                int Id = Convert.ToInt32(dgv.Rows[e.RowIndex].Cells["Id"].Value);
                 string Name = dgv.Rows[e.RowIndex].Cells["Name"].Value.ToString();
                 string Sku = dgv.Rows[e.RowIndex].Cells["Sku"].Value.ToString();
-                DateTime? dueDate = null;
-                if (dgv.Rows[e.RowIndex].Cells["DueDate"].Value != null)
-                {
-                    try
-                    {
-                        dueDate = DateTime.Parse(dgv.Rows[e.RowIndex].Cells["DueDate"].Value.ToString());
-                    }
-                    catch (Exception) { }
-
-                }
-                string Qty = dgv.Rows[e.RowIndex].Cells["CurrentAmount"].Value.ToString();
+                string City = dgv.Rows[e.RowIndex].Cells["City"].Value.ToString();                
+                string Qty = dgv.Rows[e.RowIndex].Cells["StockQuantity"].Value.ToString();
 
 
-                ModalEditBaseMaterial f1 = new ModalEditBaseMaterial(Id, Name, Sku, dueDate, Qty);
+                LostPrintedModal f1 = new LostPrintedModal(Id, Name, Sku, City, Qty);
                 DialogResult result = f1.ShowDialog();
 
                 if (result == DialogResult.OK)
@@ -162,8 +201,9 @@ namespace JoJosInventory.Controls
                 else
                 {
                     //click on cancel
-                }*/
+                }
             }
+
         }
 
         public void searchFilters()

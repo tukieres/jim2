@@ -1,10 +1,11 @@
 ﻿namespace JoJosInventory.Controls
 {
     public partial class CustomerOrdersBase : UserControl
-    {        
+    {
         CustomerOrders Co = new Controls.CustomerOrders();
         public CustomerOrdersBase()
         {
+            this.AutoScaleMode = AutoScaleMode.Dpi;
             InitializeComponent();
             Co.Dock = DockStyle.Fill;
             ShowCo();
@@ -13,15 +14,23 @@
         public void ShowCo()
         {
             this.Controls.Add(Co);
-            //Co.searchFilters();
+            Co.searchFilters();
         }
 
         public void ShowEdit(int id)
         {
-            PrintedProductsEdit Pe = new PrintedProductsEdit(id);
-            Pe.Dock = DockStyle.Fill;
-            this.Controls.Add(Pe);
+            CustomerOrderEdit Ce = new CustomerOrderEdit(id);
+            Ce.Dock = DockStyle.Fill;
+            this.Controls.Add(Ce);
 
         }
+        public void searchFilters()
+        {            
+            this.Controls.Clear();
+            ShowCo();
+            //Co.searchFilters();
+        }
+
+
     }
 }

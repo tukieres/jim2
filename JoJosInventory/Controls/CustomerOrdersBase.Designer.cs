@@ -32,12 +32,10 @@
             // 
             // CustomerOrdersBase
             // 
-            AutoScaleDimensions = new SizeF(8F, 20F);
-            AutoScaleMode = AutoScaleMode.Font;
-            BackColor = Color.FromArgb(255, 255, 128);
-            Margin = new Padding(3, 4, 3, 4);
+            AutoScaleDimensions = new SizeF(96F, 96F);
+            AutoScaleMode = AutoScaleMode.Dpi;
+            BackColor = Color.DarkGray;
             Name = "CustomerOrdersBase";
-            Size = new Size(171, 200);
             ResumeLayout(false);
         }
 

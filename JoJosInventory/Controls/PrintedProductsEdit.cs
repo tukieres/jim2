@@ -16,6 +16,7 @@ namespace JoJosInventory.Controls
 
         public PrintedProductsEdit(int id)
         {
+            this.AutoScaleMode = AutoScaleMode.Dpi;
             InitializeComponent();
             Id = id;
             dgv.AllowUserToAddRows = false;
@@ -51,7 +52,6 @@ namespace JoJosInventory.Controls
             s = cmbSearchSKU.Text;
             cmbSearchSKU.DataSource = new List<string>(lookup.RawSku);
             cmbSearchSKU.Text = s;
-            
 
         }
 
@@ -96,14 +96,14 @@ namespace JoJosInventory.Controls
         {
             if (expanded)
             {
-                pnSearch.Height = 49;
+                pnSearch.Height = 37;
                 expanded = false;
                 btnExpand.ImageIndex = 1;
 
             }
             else
             {
-                pnSearch.Height = 114;
+                pnSearch.Height = 94;
                 expanded = true;
                 btnExpand.ImageIndex = 0;
             }
@@ -231,7 +231,7 @@ namespace JoJosInventory.Controls
 
         private void cmbCategory_TextChanged(object sender, EventArgs e)
         {
-            if (txtQty.Text.Length > 0 && cmbSku.Text.Length > 0 && cmbCategory.Text.Length > 0 && cmbCity.Text.Length > 0 && txtDescription.Text.Length > 0)
+            if (txtQty.Text.Length > 0 && cmbSku.Text.Length > 0 && cmbCategory.Text.Length > 0 && cmbCity.Text.Length > 0 && txtDescription.Text.Length >= 0)
             {
                 btnSave.Enabled = true;
                 btnSaveContinue.Enabled = true;
@@ -291,6 +291,7 @@ namespace JoJosInventory.Controls
             lblUnsaved.Visible = true;
             btnSave.Enabled = true;
             btnSaveContinue.Enabled = true;
+            PrintedProductsUpdate();
         }
         private void dgv_CellClick(object sender, DataGridViewCellEventArgs e)
         {
@@ -311,7 +312,7 @@ namespace JoJosInventory.Controls
                 if (result == DialogResult.OK)
                 {
                     //MessageBox.Show("Update Successful", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    //searchFilters();
+                    searchFilters();
                 }
                 else
                 {
@@ -323,6 +324,8 @@ namespace JoJosInventory.Controls
         private void PrintedProductsUpdate()
         {
             this.Cursor = Cursors.WaitCursor;
+
+            dt.DefaultView.RowFilter = "";
 
             string concatenate = string.Empty;
             foreach (DataGridViewRow row in dgv.Rows)
@@ -342,6 +345,9 @@ namespace JoJosInventory.Controls
             }
 
             Base bs = printed.PrintedProductsEdit(Id, cmbCategory.Text, cmbSku.Text, txtShortDescription.Text, txtDescription.Text, txtQty.Text, cmbCity.Text, concatenate);
+
+            FilterDgv();
+            
             this.Cursor = Cursors.Default;
             if (!bs.error)
             {

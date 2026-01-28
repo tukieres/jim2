@@ -8,6 +8,7 @@ namespace JoJosInventory.Controls
         LookUp lookup = LookUp.Instance;
         public PrintedProductsAdd()
         {
+            this.AutoScaleMode = AutoScaleMode.Dpi;
             InitializeComponent();
             cmbCategory.DataSource = lookup.RawCategories;
             cmbSku.DataSource = lookup.RawSku;
@@ -78,7 +79,7 @@ namespace JoJosInventory.Controls
         }
         private void cmbCategory_TextChanged(object sender, EventArgs e)
         {
-            if (txtQuantity.Text.Length > 0 && cmbSku.Text.Length > 0 && cmbCategory.Text.Length > 0 && cmbCity.Text.Length > 0 && txtDescription.Text.Length > 0)
+            if (txtQuantity.Text.Length > 0 && cmbSku.Text.Length > 0 && cmbCategory.Text.Length > 0 && cmbCity.Text.Length > 0 && txtDescription.Text.Length >= 0)
             {
                 btnAdd.Enabled = true;
                 btnAddEdit.Enabled = true;

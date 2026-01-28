@@ -6,14 +6,54 @@
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
+	<ApplicationHighDpiMode>SystemAware</ApplicationHighDpiMode>
+    <ForceDesignerDpiUnaware>false</ForceDesignerDpiUnaware>
+	<EnableDpiAwareness>true</EnableDpiAwareness>
+	<ApplicationIcon>favicon.ico</ApplicationIcon>
+
+	<UseWindowsForms>true</UseWindowsForms>
+	<EnableWindowsFormsHighDpiAutoResizing>true</EnableWindowsFormsHighDpiAutoResizing>
+	<DesignerDefaultFont>Segoe UI, 9pt</DesignerDefaultFont>
+	<ApplicationManifest>app.manifest</ApplicationManifest>
+
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="System.Data.SqlClient" Version="4.8.5" />
+    <Content Include="favicon.ico" />
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Update="Controls\CustomerOrders.cs">
+    <PackageReference Include="System.Data.SqlClient" Version="4.8.6" />
+    <PackageReference Include="System.Runtime.Extensions" Version="4.3.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Update="Controls\Reports.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Controls\Customers.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Controls\Crud.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Controls\AdminUsers.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Controls\LostPrintedProducts.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Controls\LostRawBaseIndex.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Controls\ManufactureOrders.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Controls\CustomerOrders.cs" />
+    <Compile Update="Controls\ManufactureOrdersBase.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Controls\ManufacturePrintedProducts.cs">
       <SubType>UserControl</SubType>
     </Compile>
     <Compile Update="Controls\PrintedProducts.cs">
@@ -22,8 +62,45 @@
     <Compile Update="Controls\CustomerOrdersBase.cs">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Update="Controls\CustomerOrdersAdd.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Update="Controls\PrintedProductsEdit - Copy.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
     <Compile Update="Controls\PrintedProductsEdit.cs" />
+    <Compile Update="Froms\LostPrintedModal.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="Froms\LostBaseMaterial.cs" />
+    <Compile Update="Froms\ModalCustomerAdd.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="Froms\ModalCustomer.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="Froms\ModalUserAdminAdd.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="Froms\ModalUserAdmin.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="Froms\ModalUser.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="Froms\ModalManufactureCustomerOrderCalculatorEdit.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="Froms\ModalManufactureCustomerOrderCalculatorAdd.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="Froms\ModalManufactureCustomerOrderCalculator.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Update="Froms\ModalEditBaseMaterial.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Update="Froms\ModalCustomerOrderItemDefinition.cs">
       <SubType>Form</SubType>
     </Compile>
     <Compile Update="Properties\Resources.Designer.cs">

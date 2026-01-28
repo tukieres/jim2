@@ -1,4 +1,6 @@
 ﻿
+using JoJosInventory.Classes;
+
 namespace JoJosInventory.Data
 {
     public class LookUp
@@ -9,16 +11,69 @@ namespace JoJosInventory.Data
         public List<string> RawCategories { get; set; }
         public List<string> RawSku { get; set; }
         public List<string> City { get; set; }
-
+        public Dictionary<int, string> OrderStatusType { get; set; }
+        public Dictionary<int, string> Customers { get; set; }
+        public Dictionary<int, string> Orders { get; set; }
+        public Dictionary<int, string> OrdersItemStatus { get; set; }
+        public Dictionary<int, string> ManufacturingOrdersStatusType { get; set; }
+        public Dictionary<int, string> Roles { get; set; }
 
         private LookUp()
         {
-            List<List<string>> list = (List<List<string>>)myDb.RawCategoryGetList().objet;
-            RawCategories = list[0];
-            RawSku = list[1];
-            City = list[2];
+            Base myResult = myDb.RawCategoryGetList();
 
+            if (myResult.objet is List<object>)
+            {
+                List<object> listMain = (List<object>)myResult.objet;
+
+                if (listMain.Count > 0 && listMain[0] is List<string>)
+                {
+                    RawCategories = ((List<string>)listMain[0]).ToList();
+                }
+
+                if (listMain.Count > 1 && listMain[1] is List<string>)
+                {
+                    RawSku = ((List<string>)listMain[1]).ToList();
+                }
+
+                if (listMain.Count > 2 && listMain[2] is List<string>)
+                {
+                    City = ((List<string>)listMain[2]).ToList();
+                }
+
+                if (listMain.Count > 3 && listMain[3] is Dictionary<int, string>)
+                {
+                    OrderStatusType = (Dictionary<int, string>)listMain[3];
+                }
+
+                if (listMain.Count > 4 && listMain[4] is Dictionary<int, string>)
+                {
+                    Customers = (Dictionary<int, string>)listMain[4];
+                }
+
+                if (listMain.Count > 5 && listMain[5] is Dictionary<int, string>)
+                {
+                    Orders = (Dictionary<int, string>)listMain[5];
+                }
+
+                if (listMain.Count > 6 && listMain[6] is Dictionary<int, string>)
+                {
+                    OrdersItemStatus = (Dictionary<int, string>)listMain[6];
+                }
+
+                if (listMain.Count > 7 && listMain[7] is Dictionary<int, string>)
+                {
+                    ManufacturingOrdersStatusType = (Dictionary<int, string>)listMain[7];
+                }
+
+                if (listMain.Count > 8 && listMain[8] is Dictionary<int, string>)
+                {
+                    Roles = (Dictionary<int, string>)listMain[8];
+                }
+
+            }
         }
+
         public event EventHandler event_UpdateLookUp;
 
         protected virtual void OnEvent_UpdateLoopUp(EventArgs e)
@@ -30,15 +85,40 @@ namespace JoJosInventory.Data
         {
             try
             {
-                List<List<string>> list = (List<List<string>>)myDb.RawCategoryGetList().objet;
-                if (! (list == null))
+                Base myResult = myDb.RawCategoryGetList();
+                if (myResult.objet is List<object>)
                 {
-                    RawCategories.Clear();
-                    RawSku.Clear();
-                    City.Clear();
-                    RawCategories = list[0];
-                    RawSku = list[1];
-                    City = list[2];
+                    List<object> listMain = (List<object>)myResult.objet;
+
+                    if (listMain.Count > 0 && listMain[0] is List<string>)
+                    {
+                        RawCategories = ((List<string>)listMain[0]).ToList();
+                    }
+
+                    if (listMain.Count > 1 && listMain[1] is List<string>)
+                    {
+                        RawSku = ((List<string>)listMain[1]).ToList();
+                    }
+
+                    if (listMain.Count > 2 && listMain[2] is List<string>)
+                    {
+                        City = ((List<string>)listMain[2]).ToList();
+                    }
+
+                    if (listMain.Count > 3 && listMain[3] is Dictionary<int, string>)
+                    {
+                        OrderStatusType = (Dictionary<int, string>)listMain[3];
+                    }
+
+                    if (listMain.Count > 4 && listMain[4] is Dictionary<int, string>)
+                    {
+                        Customers = (Dictionary<int, string>)listMain[4];
+                    }
+
+                    if (listMain.Count > 5 && listMain[5] is Dictionary<int, string>)
+                    {
+                        Orders = (Dictionary<int, string>)listMain[5];
+                    }
                 }
             }
             catch (Exception ex) { }

@@ -12,6 +12,7 @@ namespace JoJosInventory.Froms
         string Sku;
         public ModalEditBaseMaterial(int id, string name, string sku, DateTime? dtDue, string Qty)
         {
+            this.AutoScaleMode = AutoScaleMode.Dpi;
             InitializeComponent();
             cmbCategory.DataSource = lookup.RawCategories;
             cmbSku.DataSource = lookup.RawSku;

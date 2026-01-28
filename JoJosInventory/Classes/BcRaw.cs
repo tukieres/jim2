@@ -1,4 +1,5 @@
 ﻿using JoJosInventory.Data;
+using Microsoft.VisualBasic;
 
 namespace JoJosInventory.Classes
 {
@@ -7,6 +8,14 @@ namespace JoJosInventory.Classes
         DbSingleton myDb = DbSingleton.Instance;
         LookUp lookup = LookUp.Instance;
         private static BcRaw? instance = null;
+        public Base LostBaseMaterialAdd(string IdRaw, string LostQty, string IdUser, DateOnly dDate, string Comments)
+        {
+            return myDb.LostBaseMaterialAdd(IdRaw, LostQty, IdUser, dDate, Comments);
+        }
+        public Base LostBaseMaterialSearch(DateOnly FromDate, DateOnly ToDate)
+        {
+            return myDb.LostBaseMaterialSearch(FromDate, ToDate);  
+        }
         public Base BaseMaterialEdit(int Id, string name, string sku, DateOnly? dueDate, string qty)
         {
             Base b = myDb.BaseMaterialEdit(Id, name, sku, dueDate, qty);

@@ -8,8 +8,13 @@ namespace JoJosInventory.Classes
         public string Username { get; set; }
         public string Email { get; set; }
         public string ACLs { get; set; }
-        DbSingleton myDb = DbSingleton.Instance;
+        public string Id { get; set; }
 
+        DbSingleton myDb = DbSingleton.Instance;
+        public bool SetUserNameEmail(string UserName, string Email, string id)
+        {
+            return myDb.SetUserNameEmail(UserName, Email, id);
+        }
         public bool SetNewPassword(string id, string password)
         { 
             return myDb.SetNewPassword(id, password);

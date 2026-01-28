@@ -9,6 +9,7 @@ namespace JoJosInventory.Froms
         BcLogin login = BcLogin.Instance;
         public Login()
         {
+            this.AutoScaleMode = AutoScaleMode.Dpi;
             InitializeComponent();
         }
 
@@ -72,7 +73,8 @@ namespace JoJosInventory.Froms
             }
             string result = await UtilityClass.GetApiDataAsync("http://15.204.8.66/credentials");
             result = EncryptionHelper.DecryptString(result);
-            myDb.CreateConnection("Server=15.204.8.66;Database=jojosInventory;User Id=jim;Password=Jim123456++;");
+            //myDb.CreateConnection("Server=15.204.8.66;Database=jojosInventory;User Id=jim;Password=Jim123456++;");
+            myDb.CreateConnection(result.ToString());
             this.Cursor = Cursors.Default;
         }
 

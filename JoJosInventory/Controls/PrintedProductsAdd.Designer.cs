@@ -48,7 +48,6 @@
             cmbCategory = new ComboBox();
             panel1 = new Panel();
             label11 = new Label();
-            label14 = new Label();
             pnHeader.SuspendLayout();
             pnMain.SuspendLayout();
             panel1.SuspendLayout();
@@ -63,9 +62,8 @@
             pnHeader.Controls.Add(label1);
             pnHeader.Dock = DockStyle.Top;
             pnHeader.Location = new Point(0, 0);
-            pnHeader.Margin = new Padding(3, 4, 3, 4);
             pnHeader.Name = "pnHeader";
-            pnHeader.Size = new Size(927, 55);
+            pnHeader.Size = new Size(811, 41);
             pnHeader.TabIndex = 4;
             // 
             // lblBack
@@ -73,11 +71,11 @@
             lblBack.AutoSize = true;
             lblBack.Font = new Font("Segoe UI", 9F, FontStyle.Regular, GraphicsUnit.Point);
             lblBack.ForeColor = Color.Aqua;
-            lblBack.Location = new Point(318, 24);
+            lblBack.Location = new Point(278, 18);
             lblBack.Name = "lblBack";
-            lblBack.Size = new Size(216, 20);
+            lblBack.Size = new Size(174, 15);
             lblBack.TabIndex = 0;
-            lblBack.Text = "<-- back to Printed Product List";
+            lblBack.Text = "<-- back to printed product List";
             lblBack.Click += label_Click;
             lblBack.MouseEnter += lblBack_MouseEnter;
             lblBack.MouseLeave += lblBack_MouseLeave;
@@ -91,10 +89,9 @@
             btnAdd.FlatStyle = FlatStyle.Flat;
             btnAdd.ForeColor = Color.White;
             btnAdd.ImageIndex = 1;
-            btnAdd.Location = new Point(681, 15);
-            btnAdd.Margin = new Padding(3, 4, 3, 4);
+            btnAdd.Location = new Point(596, 11);
             btnAdd.Name = "btnAdd";
-            btnAdd.Size = new Size(95, 43);
+            btnAdd.Size = new Size(83, 32);
             btnAdd.TabIndex = 1;
             btnAdd.Tag = "0";
             btnAdd.Text = "&Add New";
@@ -110,10 +107,9 @@
             btnAddEdit.FlatStyle = FlatStyle.Flat;
             btnAddEdit.ForeColor = Color.White;
             btnAddEdit.ImageIndex = 1;
-            btnAddEdit.Location = new Point(783, 15);
-            btnAddEdit.Margin = new Padding(3, 4, 3, 4);
+            btnAddEdit.Location = new Point(685, 11);
             btnAddEdit.Name = "btnAddEdit";
-            btnAddEdit.Size = new Size(123, 43);
+            btnAddEdit.Size = new Size(108, 32);
             btnAddEdit.TabIndex = 2;
             btnAddEdit.Tag = "1";
             btnAddEdit.Text = "Add and &Edit";
@@ -125,11 +121,11 @@
             label1.AutoSize = true;
             label1.Font = new Font("Segoe UI", 14F, FontStyle.Bold, GraphicsUnit.Point);
             label1.ForeColor = Color.White;
-            label1.Location = new Point(16, 11);
+            label1.Location = new Point(14, 8);
             label1.Name = "label1";
-            label1.Size = new Size(296, 32);
+            label1.Size = new Size(197, 25);
             label1.TabIndex = 3;
-            label1.Text = "Add Printed Product List";
+            label1.Text = "Add Printed Product";
             // 
             // pnMain
             // 
@@ -147,27 +143,25 @@
             pnMain.Controls.Add(label4);
             pnMain.Controls.Add(label3);
             pnMain.Controls.Add(cmbCategory);
-            pnMain.Location = new Point(16, 63);
-            pnMain.Margin = new Padding(3, 4, 3, 4);
+            pnMain.Location = new Point(14, 47);
             pnMain.Name = "pnMain";
-            pnMain.Size = new Size(890, 239);
+            pnMain.Size = new Size(779, 179);
             pnMain.TabIndex = 5;
             // 
             // label9
             // 
             label9.AutoSize = true;
-            label9.Location = new Point(214, 89);
+            label9.Location = new Point(187, 67);
             label9.Name = "label9";
-            label9.Size = new Size(75, 20);
+            label9.Size = new Size(61, 15);
             label9.TabIndex = 16;
             label9.Text = "Quantity *";
             // 
             // txtQuantity
             // 
-            txtQuantity.Location = new Point(214, 115);
-            txtQuantity.Margin = new Padding(3, 4, 3, 4);
+            txtQuantity.Location = new Point(187, 86);
             txtQuantity.Name = "txtQuantity";
-            txtQuantity.Size = new Size(265, 27);
+            txtQuantity.Size = new Size(232, 23);
             txtQuantity.TabIndex = 7;
             txtQuantity.TextAlign = HorizontalAlignment.Right;
             txtQuantity.TextChanged += cmbCategory_TextChanged;
@@ -176,37 +170,35 @@
             // label8
             // 
             label8.AutoSize = true;
-            label8.Location = new Point(214, 13);
+            label8.Location = new Point(187, 10);
             label8.Name = "label8";
-            label8.Size = new Size(124, 20);
+            label8.Size = new Size(98, 15);
             label8.TabIndex = 14;
             label8.Text = "Short Description";
             // 
             // txtShortDescription
             // 
             txtShortDescription.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            txtShortDescription.Location = new Point(214, 39);
-            txtShortDescription.Margin = new Padding(3, 4, 3, 4);
+            txtShortDescription.Location = new Point(187, 29);
             txtShortDescription.Name = "txtShortDescription";
-            txtShortDescription.Size = new Size(464, 27);
+            txtShortDescription.Size = new Size(406, 23);
             txtShortDescription.TabIndex = 4;
             // 
             // label6
             // 
             label6.AutoSize = true;
-            label6.Location = new Point(13, 167);
+            label6.Location = new Point(11, 125);
             label6.Name = "label6";
-            label6.Size = new Size(95, 20);
+            label6.Size = new Size(67, 15);
             label6.TabIndex = 12;
-            label6.Text = "Description *";
+            label6.Text = "Description";
             // 
             // txtDescription
             // 
             txtDescription.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            txtDescription.Location = new Point(11, 192);
-            txtDescription.Margin = new Padding(3, 4, 3, 4);
+            txtDescription.Location = new Point(10, 144);
             txtDescription.Name = "txtDescription";
-            txtDescription.Size = new Size(869, 27);
+            txtDescription.Size = new Size(761, 23);
             txtDescription.TabIndex = 7;
             txtDescription.TextChanged += cmbCategory_TextChanged;
             txtDescription.Validated += cmbCategory_TextChanged;
@@ -217,10 +209,9 @@
             cmbCity.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
             cmbCity.AutoCompleteSource = AutoCompleteSource.ListItems;
             cmbCity.FormattingEnabled = true;
-            cmbCity.Location = new Point(693, 39);
-            cmbCity.Margin = new Padding(3, 4, 3, 4);
+            cmbCity.Location = new Point(606, 29);
             cmbCity.Name = "cmbCity";
-            cmbCity.Size = new Size(188, 28);
+            cmbCity.Size = new Size(165, 23);
             cmbCity.TabIndex = 5;
             cmbCity.TextChanged += cmbCategory_TextChanged;
             // 
@@ -229,19 +220,18 @@
             cmbSku.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
             cmbSku.AutoCompleteSource = AutoCompleteSource.ListItems;
             cmbSku.FormattingEnabled = true;
-            cmbSku.Location = new Point(13, 115);
-            cmbSku.Margin = new Padding(3, 4, 3, 4);
+            cmbSku.Location = new Point(11, 86);
             cmbSku.Name = "cmbSku";
-            cmbSku.Size = new Size(187, 28);
+            cmbSku.Size = new Size(164, 23);
             cmbSku.TabIndex = 6;
             cmbSku.TextChanged += cmbCategory_TextChanged;
             // 
             // label5
             // 
             label5.AutoSize = true;
-            label5.Location = new Point(13, 91);
+            label5.Location = new Point(11, 68);
             label5.Name = "label5";
-            label5.Size = new Size(46, 20);
+            label5.Size = new Size(36, 15);
             label5.TabIndex = 7;
             label5.Text = "SKU *";
             // 
@@ -249,18 +239,18 @@
             // 
             label4.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             label4.AutoSize = true;
-            label4.Location = new Point(693, 13);
+            label4.Location = new Point(606, 10);
             label4.Name = "label4";
-            label4.Size = new Size(44, 20);
+            label4.Size = new Size(36, 15);
             label4.TabIndex = 6;
             label4.Text = "City *";
             // 
             // label3
             // 
             label3.AutoSize = true;
-            label3.Location = new Point(11, 13);
+            label3.Location = new Point(10, 10);
             label3.Name = "label3";
-            label3.Size = new Size(79, 20);
+            label3.Size = new Size(63, 15);
             label3.TabIndex = 5;
             label3.Text = "Category *";
             // 
@@ -269,10 +259,9 @@
             cmbCategory.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
             cmbCategory.AutoCompleteSource = AutoCompleteSource.ListItems;
             cmbCategory.FormattingEnabled = true;
-            cmbCategory.Location = new Point(11, 39);
-            cmbCategory.Margin = new Padding(3, 4, 3, 4);
+            cmbCategory.Location = new Point(10, 29);
             cmbCategory.Name = "cmbCategory";
-            cmbCategory.Size = new Size(187, 28);
+            cmbCategory.Size = new Size(164, 23);
             cmbCategory.TabIndex = 3;
             cmbCategory.TextChanged += cmbCategory_TextChanged;
             // 
@@ -281,44 +270,31 @@
             panel1.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             panel1.BackColor = Color.White;
             panel1.Controls.Add(label11);
-            panel1.Controls.Add(label14);
-            panel1.Location = new Point(16, 309);
-            panel1.Margin = new Padding(3, 4, 3, 4);
+            panel1.Location = new Point(14, 232);
             panel1.Name = "panel1";
-            panel1.Size = new Size(890, 67);
+            panel1.Size = new Size(779, 50);
             panel1.TabIndex = 6;
             // 
             // label11
             // 
             label11.AutoSize = true;
             label11.ForeColor = Color.Gray;
-            label11.Location = new Point(9, 25);
+            label11.Location = new Point(8, 19);
             label11.Name = "label11";
-            label11.Size = new Size(336, 20);
+            label11.Size = new Size(268, 15);
             label11.TabIndex = 14;
             label11.Text = "Before defning the product you must frst create it";
             // 
-            // label14
-            // 
-            label14.Anchor = AnchorStyles.Top | AnchorStyles.Right;
-            label14.AutoSize = true;
-            label14.Location = new Point(1152, 52);
-            label14.Name = "label14";
-            label14.Size = new Size(34, 20);
-            label14.TabIndex = 6;
-            label14.Text = "City";
-            // 
             // PrintedProductsAdd
             // 
-            AutoScaleDimensions = new SizeF(8F, 20F);
-            AutoScaleMode = AutoScaleMode.Font;
+            AutoScaleDimensions = new SizeF(96F, 96F);
+            AutoScaleMode = AutoScaleMode.Dpi;
             BackColor = Color.Gray;
             Controls.Add(panel1);
             Controls.Add(pnMain);
             Controls.Add(pnHeader);
-            Margin = new Padding(3, 4, 3, 4);
             Name = "PrintedProductsAdd";
-            Size = new Size(927, 392);
+            Size = new Size(811, 294);
             Load += PrintedProductsAdd_Load;
             pnHeader.ResumeLayout(false);
             pnHeader.PerformLayout();
@@ -350,6 +326,5 @@
         private TextBox txtQuantity;
         private Panel panel1;
         private Label label11;
-        private Label label14;
     }
 }

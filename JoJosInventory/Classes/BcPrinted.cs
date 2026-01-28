@@ -1,22 +1,60 @@
 ﻿using JoJosInventory.Data;
+using System.Data.SqlClient;
 
 namespace JoJosInventory.Classes
 {
     public class BcPrinted
     {
         DbSingleton myDb = DbSingleton.Instance;
+        LookUp lookup = LookUp.Instance;
+
         private static BcPrinted? instance = null;
+        public Base LostPrintedProductsAdd(string IdProduct, string LostQty, string IdUser, DateOnly dDate, string Comments)
+        { 
+            Base b = myDb.LostPrintedProductsAdd(IdProduct, LostQty, IdUser, dDate, Comments);
+            if (b.error == false)
+            {
+                lookup.UpdateLookUp();
+            }
+            return b;
+        }
+        public Base LostPrintedSearch(DateOnly FromDate, DateOnly ToDate)
+        {
+            return myDb.LostPrintedSearch(FromDate, ToDate);
+        }
         public Base PrintedProductsEdit(int id, string name, string sku, string shortDescription, string fullDescription, string qty, string city, string lista)
         {
-            return myDb.PrintedProductsEdit(id,name,sku,shortDescription,fullDescription,qty,city,lista);
+            Base b = myDb.PrintedProductsEdit(id,name,sku,shortDescription,fullDescription,qty,city,lista);
+            if (b.error == false)
+            {
+                lookup.UpdateLookUp();
+            }
+            return b;
+
+        }
+        public Base PrintedProductsIncreaseOrdecrease(int id, string value, string symbol)
+        {
+            return myDb.PrintedProductsIncreaseOrdecrease(id,value,symbol);
         }
         public Base PrintedProductsAdd(string name, string sku, string? shortD, string description, string qty, string city)
         {
-            return myDb.PrintedProductsAdd(name, sku, shortD, description, qty, city);
+            Base b = myDb.PrintedProductsAdd(name, sku, shortD, description, qty, city);
+            if (b.error == false)
+            {
+                lookup.UpdateLookUp();
+            }
+            return b;
+
         }
         public Base PrintedProductsDelete(string list)
         {
-            return myDb.PrintedProductsDelete(list);
+            Base b = myDb.PrintedProductsDelete(list);
+            if (b.error == false)
+            {
+                lookup.UpdateLookUp();
+            }
+            return b;
+
         }
         public Base PrintedProductsDefinition(int id)
         {

@@ -1,6 +1,5 @@
 using JoJosInventory.Classes;
-using System.Collections.Generic;
-using System.Windows.Forms;
+using JoJosInventory.Froms;
 
 namespace JoJosInventory
 {
@@ -14,12 +13,27 @@ namespace JoJosInventory
         Controls.BaseMaterial Bm = new Controls.BaseMaterial();
         Controls.PrintedProductsBase Pb = new Controls.PrintedProductsBase();
         Controls.CustomerOrdersBase Co = new Controls.CustomerOrdersBase();
+        Controls.ManufactureOrdersBase Mo = new Controls.ManufactureOrdersBase();
+        Controls.LostRawBaseIndex LBm = new Controls.LostRawBaseIndex();
+        Controls.LostPrintedProducts LPp = new Controls.LostPrintedProducts();
+        Controls.AdminUsers Au = new Controls.AdminUsers();
+        Controls.Crud Cc = new Controls.Crud();
+        Controls.Customers Cu = new Controls.Customers();
+        Controls.Reports Rp = new Controls.Reports();
         public MainForm()
         {
+            this.AutoScaleMode = AutoScaleMode.Dpi;
             InitializeComponent();
             Bm.Dock = DockStyle.Fill;
             Pb.Dock = DockStyle.Fill;
             Co.Dock = DockStyle.Fill;
+            Mo.Dock = DockStyle.Fill;
+            LBm.Dock = DockStyle.Fill;
+            LPp.Dock = DockStyle.Fill;
+            Au.Dock = DockStyle.Fill;
+            Cc.Dock = DockStyle.Fill;
+            Cu.Dock = DockStyle.Fill;
+            Rp.Dock = DockStyle.Fill;
 
             // Inicializar ToolTip
             toolTip1 = new System.Windows.Forms.ToolTip(this.components);
@@ -69,7 +83,7 @@ namespace JoJosInventory
             if (subMenuExpand)
             {
                 flDamage.Height += 10;
-                if (flDamage.Height >= 99)
+                if (flDamage.Height >= 65)
                 {
                     timerSubMenuTransition.Stop();
                     subMenuExpand = false;
@@ -139,6 +153,13 @@ namespace JoJosInventory
         private void MainForm_Load(object sender, EventArgs e)
         {
             btnUser.Text = login.Username;
+            Co.searchFilters();
+            pnMain.Controls.Add(Co);            
+        }
+
+        public void RefreshUser()
+        {
+            btnUser.Text = login.Username;
         }
 
         private void CleanButtons(Control control)
@@ -173,14 +194,43 @@ namespace JoJosInventory
             switch (b.Tag)
             {
                 case "Bm":
+                    Bm.searchFilters();
                     pnMain.Controls.Add(Bm);
                     break;
-
                 case "Pp":
+                    Pb.searchFilters();
                     pnMain.Controls.Add(Pb);
                     break;
                 case "Co":
+                    Co.searchFilters();
                     pnMain.Controls.Add(Co);
+                    break;
+                case "Mo":
+                    Mo.searchFilters();
+                    pnMain.Controls.Add(Mo);
+                    break;
+                case "DmBm":
+                    LBm.searchFilters();
+                    pnMain.Controls.Add(LBm);
+                    break;
+                case "DmPp":
+                    pnMain.Controls.Add(LPp);
+                    break;
+                case "Au":
+                    Au.searchFilters();
+                    pnMain.Controls.Add(Au);
+                    break;
+                case "Cc":
+                    Cc.searchFilters();
+                    pnMain.Controls.Add(Cc);
+                    break;
+                case "Cu":
+                    Cu.searchFilters();
+                    pnMain.Controls.Add(Cu);
+                    break;
+                case "Rp":
+                    Rp.searchFilters("QPOH");
+                    pnMain.Controls.Add(Rp);
                     break;
 
                 default:
@@ -197,9 +247,10 @@ namespace JoJosInventory
             }
         }
 
-        private void flDamage_Paint(object sender, PaintEventArgs e)
+        private void btnUser_Click(object sender, EventArgs e)
         {
-
+            ModalUser Us = new ModalUser(this);
+            Us.ShowDialog();
         }
     }
 }

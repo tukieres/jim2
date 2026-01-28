@@ -8,6 +8,7 @@ namespace JoJosInventory.Froms
 
         public recoveryPassword()
         {
+            this.AutoScaleMode = AutoScaleMode.Dpi;
             InitializeComponent();
         }
 

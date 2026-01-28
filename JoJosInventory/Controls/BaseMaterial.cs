@@ -16,6 +16,7 @@ namespace JoJosInventory.Controls
 
         public BaseMaterial()
         {
+            this.AutoScaleMode = AutoScaleMode.Dpi;
             InitializeComponent();
             dgv.AllowUserToAddRows = false;
             dgv.RowHeadersVisible = false;
@@ -26,10 +27,12 @@ namespace JoJosInventory.Controls
         }
         private void lookup_events_Lookup(object sender, EventArgs e)
         {
+            string cat = cmbCategory.Text;
+            string sku = cmbSku.Text;
             cmbCategory.DataSource = lookup.RawCategories;
             cmbSku.DataSource = lookup.RawSku;
-            cmbSku.Text = "";
-            cmbCategory.Text = "";
+            cmbSku.Text = sku;
+            cmbCategory.Text = cat;
         }
 
         private void Formatdgv()
@@ -59,12 +62,18 @@ namespace JoJosInventory.Controls
             btnColumn.UseColumnTextForButtonValue = true;
             dgv.Columns.Add(btnColumn);
 
+            DataGridViewButtonColumn btnColumn2 = new DataGridViewButtonColumn();
+            btnColumn2.Name = "Lost";
+            btnColumn2.HeaderText = "Damage";
+            btnColumn2.Text = "Report";
+            btnColumn2.UseColumnTextForButtonValue = true;
+            dgv.Columns.Add(btnColumn2);
+
             dgv.Columns["ToDelete"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
             dgv.Columns["DueDate"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
             dgv.Columns["CurrentAmount"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             dgv.Columns["AmountLocked"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
-            dgv.Columns["QtyAvailable"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
-
+            dgv.Columns["QtyAvailable"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;            
 
             foreach (DataGridViewColumn col in dgv.Columns)
             {
@@ -78,6 +87,7 @@ namespace JoJosInventory.Controls
             dgv.Columns["AmountLocked"].ReadOnly = true;
             dgv.Columns["QtyAvailable"].ReadOnly = true;
             dgv.Columns["Edit"].ReadOnly = false;
+            dgv.Columns["Lost"].ReadOnly = false;
 
             dgv_Resize();
         }
@@ -85,14 +95,14 @@ namespace JoJosInventory.Controls
         {
             if (expanded)
             {
-                pnSearch.Height = 49;
+                pnSearch.Height = 37;
                 expanded = false;
                 btnExpand.ImageIndex = 1;
 
             }
             else
             {
-                pnSearch.Height = 172;
+                pnSearch.Height = 127;
                 expanded = true;
                 btnExpand.ImageIndex = 0;
             }
@@ -130,13 +140,14 @@ namespace JoJosInventory.Controls
                 int width = dgv.Width - 21;
                 dgv.Columns["ToDelete"].Width = width / 11;
                 dgv.Columns["Id"].Width = 1;
-                dgv.Columns["Name"].Width = width / 6;
-                dgv.Columns["Sku"].Width = width / 8;
+                dgv.Columns["Name"].Width = width / 7;
+                dgv.Columns["Sku"].Width = width / 9;
                 dgv.Columns["DueDate"].Width = width / 9;
-                dgv.Columns["CurrentAmount"].Width = width / 7;
-                dgv.Columns["AmountLocked"].Width = width / 7;
-                dgv.Columns["QtyAvailable"].Width = width / 7;
+                dgv.Columns["CurrentAmount"].Width = width / 8;
+                dgv.Columns["AmountLocked"].Width = width / 8;
+                dgv.Columns["QtyAvailable"].Width = width / 8;
                 dgv.Columns["Edit"].Width = width / 13;
+                dgv.Columns["Lost"].Width = width / 13;
             }
         }
 
@@ -179,12 +190,42 @@ namespace JoJosInventory.Controls
                     //click on cancel
                 }
             }
+            if (e.ColumnIndex == dgv.Columns["Lost"].Index && e.RowIndex >= 0)
+            {
+                int Id = Convert.ToInt32(dgv.Rows[e.RowIndex].Cells["Id"].Value);
+                string Name = dgv.Rows[e.RowIndex].Cells["Name"].Value.ToString();
+                string Sku = dgv.Rows[e.RowIndex].Cells["Sku"].Value.ToString();
+                DateTime? dueDate = null;
+                if (dgv.Rows[e.RowIndex].Cells["DueDate"].Value != null)
+                {
+                    try
+                    {
+                        dueDate = DateTime.Parse(dgv.Rows[e.RowIndex].Cells["DueDate"].Value.ToString());
+                    }
+                    catch (Exception) { }
+
+                }
+                string Qty = dgv.Rows[e.RowIndex].Cells["CurrentAmount"].Value.ToString();
+
+
+                LostBaseMaterial f1 = new LostBaseMaterial(Id, Name, Sku, dueDate, Qty);
+                DialogResult result = f1.ShowDialog();
+
+                if (result == DialogResult.OK)
+                {
+                    MessageBox.Show("Update Successful", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    searchFilters();
+                }
+                else
+                {
+                    //click on cancel
+                }
+            }
         }
 
-        private void searchFilters()
+        public void searchFilters()
         {
-            this.Cursor = Cursors.WaitCursor;
-            //bc = Raw.BaseMaterialSearch(cmbCategory.Text, chkDue.Checked ? DateOnly.FromDateTime(dpDate.Value) : null, cmbSku.Text);
+            this.Cursor = Cursors.WaitCursor;            
             bc = Raw.BaseMaterialSearch("", null, "");
             if (!bc.error)
             {

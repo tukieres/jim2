@@ -9,6 +9,7 @@ namespace JoJosInventory.Froms
         PrintedProductsEdit Ppe;
         public ModalProductDefinitionRawMaterial(string cat, string sku, bool required, string qty, int id, PrintedProductsEdit ppe)
         {
+            this.AutoScaleMode = AutoScaleMode.Dpi;
             InitializeComponent();
             lblCat.Text = cat;
             lblSku.Text = sku;

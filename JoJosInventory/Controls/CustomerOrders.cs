@@ -6,7 +6,7 @@ namespace JoJosInventory.Controls
 {
     public partial class CustomerOrders : UserControl
     {
-        BcPrinted Printed = BcPrinted.Instance;
+        BcCustomerOrder Corders = BcCustomerOrder.Instance;
         Base bc;
         bool expanded = false;
         LookUp lookup = LookUp.Instance;
@@ -14,12 +14,45 @@ namespace JoJosInventory.Controls
 
         public CustomerOrders()
         {
+            this.AutoScaleMode = AutoScaleMode.Dpi;
             InitializeComponent();
             dgv.AllowUserToAddRows = false;
             dgv.RowHeadersVisible = false;
             searchFilters();
-            cmbCustomer.DataSource = lookup.RawCategories;
-            cmbOrderNumber.DataSource = lookup.RawSku;            
+
+            lookup.event_UpdateLookUp += lookup_events_Lookup;
+
+            SetCmbs();
+        }
+
+        private void SetCmbs()
+        {
+            string s = cmbCustomer.Text;
+            cmbCustomer.DataSource = new BindingSource(lookup.Customers, null);
+            cmbCustomer.DisplayMember = "Value";
+            cmbCustomer.ValueMember = "Key";
+            cmbCustomer.Text = s;
+
+            s = cmbOrderNumber.Text;
+            cmbOrderNumber.DataSource = new BindingSource(lookup.Orders, null);
+            if (lookup.Orders.Count > 0)
+            {
+                cmbOrderNumber.DisplayMember = "Value";
+                cmbOrderNumber.ValueMember = "Key";
+                cmbOrderNumber.Text = s;
+            }
+            s = cmbStatus.Text;
+            cmbStatus.DataSource = new BindingSource(lookup.OrderStatusType, null);
+            cmbStatus.DisplayMember = "Value";
+            cmbStatus.ValueMember = "Key";
+            cmbStatus.Text = s;
+
+        }
+
+        private void lookup_events_Lookup(object sender, EventArgs e)
+        {
+            SetCmbs();
+            ClearCmbs();
 
         }
 
@@ -34,13 +67,16 @@ namespace JoJosInventory.Controls
             chkColumn.HeaderText = "To delete";
             dgv.Columns.Add(chkColumn);
             dgv.Columns["ToDelete"].DisplayIndex = 0;
-
             dgv.Columns["Id"].Visible = false;
-            dgv.Columns["Name"].HeaderText = "Category";
-            dgv.Columns["Sku"].HeaderText = "SKU";
-            dgv.Columns["City"].HeaderText = "City";
-            dgv.Columns["StockQuantity"].HeaderText = "Qty on hand";
-            dgv.Columns["FullDescription"].HeaderText = "Description";
+            dgv.Columns["email"].Visible = false;
+            dgv.Columns["OrderNumber"].HeaderText = "Order #";
+            dgv.Columns["ExternalId"].HeaderText = "Order Source #";
+            dgv.Columns["Date"].HeaderText = "Received On";
+            dgv.Columns["FinishDate"].HeaderText = "Finished On";
+            dgv.Columns["Status"].HeaderText = "Status";
+            dgv.Columns["Comments"].Visible = false;
+            dgv.Columns["CustName"].HeaderText = "Store - City";
+            dgv.Columns["CustName"].DisplayIndex = 1;
 
             DataGridViewButtonColumn btnColumn = new DataGridViewButtonColumn();
             btnColumn.Name = "Edit";
@@ -50,7 +86,8 @@ namespace JoJosInventory.Controls
             dgv.Columns.Add(btnColumn);
 
             dgv.Columns["ToDelete"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
-            dgv.Columns["StockQuantity"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+            dgv.Columns["Date"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
+            dgv.Columns["FinishDate"].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
 
             foreach (DataGridViewColumn col in dgv.Columns)
             {
@@ -58,11 +95,14 @@ namespace JoJosInventory.Controls
             }
 
             dgv.Columns["ToDelete"].ReadOnly = false;
-            dgv.Columns["Name"].ReadOnly = true;
-            dgv.Columns["Sku"].ReadOnly = true;
-            dgv.Columns["City"].ReadOnly = true;
-            dgv.Columns["StockQuantity"].ReadOnly = true;
-            dgv.Columns["FullDescription"].ReadOnly = true;
+            dgv.Columns["Id"].ReadOnly = true;
+            dgv.Columns["CustName"].ReadOnly = true;
+            dgv.Columns["email"].ReadOnly = true;
+            dgv.Columns["OrderNumber"].ReadOnly = true;
+            dgv.Columns["ExternalId"].ReadOnly = true;
+            dgv.Columns["Date"].ReadOnly = true;
+            dgv.Columns["FinishDate"].ReadOnly = true;
+            dgv.Columns["Status"].ReadOnly = true;
             dgv.Columns["Edit"].ReadOnly = false;
 
             dgv_Resize();
@@ -71,14 +111,14 @@ namespace JoJosInventory.Controls
         {
             if (expanded)
             {
-                pnSearch.Height = 49;
+                pnSearch.Height = 37;
                 expanded = false;
                 btnExpand.ImageIndex = 1;
 
             }
             else
             {
-                pnSearch.Height = 194;
+                pnSearch.Height = 144;
                 expanded = true;
                 btnExpand.ImageIndex = 0;
             }
@@ -98,9 +138,9 @@ namespace JoJosInventory.Controls
 
         private void btnAdd_Click(object sender, EventArgs e)
         {
-            PrintedProductsAdd ppa = new PrintedProductsAdd();
-            ppa.Dock = DockStyle.Fill;
-            this.Parent.Controls.Add(ppa);
+            CustomerOrdersAdd co = new CustomerOrdersAdd();
+            co.Dock = DockStyle.Fill;
+            this.Parent.Controls.Add(co);            
             this.Parent.Controls.Remove(this);
         }
         private void dgv_Resize()
@@ -109,13 +149,14 @@ namespace JoJosInventory.Controls
             {
                 int width = dgv.Width - 21;
                 dgv.Columns["ToDelete"].Width = (int)(width * (0.05));
-                dgv.Columns["Id"].Width = 1;
-                dgv.Columns["Name"].Width = (int)(width * (0.15));
-                dgv.Columns["Sku"].Width = (int)(width * (0.10));
-                dgv.Columns["City"].Width = (int)(width * (0.15));
-                dgv.Columns["StockQuantity"].Width = (int)(width * (0.10));
-                dgv.Columns["FullDescription"].Width = (int)(width * (0.35));
+                dgv.Columns["CustName"].Width = (int)(width * (0.10));
+                dgv.Columns["OrderNumber"].Width = (int)(width * (0.15));
+                dgv.Columns["ExternalId"].Width = (int)(width * (0.15));
+                dgv.Columns["Date"].Width = (int)(width * (0.15));
+                dgv.Columns["FinishDate"].Width = (int)(width * (0.15));
+                dgv.Columns["Status"].Width = (int)(width * (0.15));
                 dgv.Columns["Edit"].Width = (int)(width * (0.10));
+
             }
         }
 
@@ -129,9 +170,9 @@ namespace JoJosInventory.Controls
             //Edit buttons
             if (e.ColumnIndex == dgv.Columns["Edit"].Index && e.RowIndex >= 0)
             {
-                PrintedProductsEdit ppe = new PrintedProductsEdit(Convert.ToInt32(dgv.Rows[e.RowIndex].Cells["Id"].Value));
-                ppe.Dock = DockStyle.Fill;
-                this.Parent.Controls.Add(ppe);
+                CustomerOrderEdit coe = new CustomerOrderEdit(Convert.ToInt32(dgv.Rows[e.RowIndex].Cells["Id"].Value));
+                coe.Dock = DockStyle.Fill;
+                this.Parent.Controls.Add(coe);
                 this.Parent.Controls.Remove(this);
             }
         }
@@ -139,7 +180,7 @@ namespace JoJosInventory.Controls
         public void searchFilters()
         {
             this.Cursor = Cursors.WaitCursor;
-            bc = Printed.PrintedProductsSearch("", "", "", "");
+            bc = Corders.CustomerOrdersSearch(txtLastRecords.Text, cmbCustomer.Text, chkDate.Checked ? DateOnly.FromDateTime(dpDate.Value).ToString() : null, cmbStatus.Text, cmbOrderNumber.Text, txtSource.Text);
             if (!bc.error)
             {
                 Formatdgv();
@@ -154,8 +195,8 @@ namespace JoJosInventory.Controls
 
         private void btnClear_Click(object sender, EventArgs e)
         {
-            cmbCategory.Text = string.Empty;
-            cmbSku.Text = string.Empty;
+            lookup.UpdateLookUp();
+            ClearCmbs();
             searchFilters();
         }
 
@@ -195,7 +236,7 @@ namespace JoJosInventory.Controls
 
         private void btnDelete_Click(object sender, EventArgs e)
         {
-            var resp = MessageBox.Show("This operation cannot be reversed, do you wish to delete the selected printed producs?", "Warning", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+            var resp = MessageBox.Show("This operation cannot be reversed, do you wish to delete the selected customer orders?", "Warning", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
 
             if (resp.ToString() == "Yes")
             {
@@ -214,24 +255,82 @@ namespace JoJosInventory.Controls
                     }
                 }
                 string formattedIds = "(" + string.Join(",", markedIds) + ")";
-                Base bs = Printed.PrintedProductsDelete(formattedIds);
+                Base bs = Corders.CustomerOrdersDelete(formattedIds);
                 if (bs.error == false) { searchFilters(); } else { MessageBox.Show(bs.message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
 
                 this.Cursor = Cursors.Default;
             }
         }
 
-        private void PrintedProducts_Load(object sender, EventArgs e)
+        private void CustomerOrders_Load(object sender, EventArgs e)
         {
-            cmbSku.Text = string.Empty;
-            cmbCategory.Text = string.Empty;
+            ClearCmbs();
+        }
+
+        private void ClearCmbs()
+        {
+            cmbCustomer.Text = string.Empty;
+            cmbOrderNumber.Text = string.Empty;
+            cmbStatus.Text = string.Empty;
+            chkDate.Checked = false;
+            txtSource.Text = string.Empty;
+            txtLastRecords.Text = "100";
         }
 
         private void FilterDgv()
         {
-            string s = "";
-            //dt.DefaultView.RowFilter = "NAME LIKE '%" + cmbCategory.Text + "%' AND Sku LIKE '%" + cmbSku.Text + "%' AND City LIKE '%" + cmbCity.Text + "%' AND FullDescription LIKE '%" + txtDescription.Text + "%'";
-            //dt.DefaultView.RowFilter = "NAME LIKE '%" + cmbCategory.Text + "%' AND Sku LIKE '%" + cmbSku.Text + "%'";
+            try
+            {
+                string filter = "";
+
+                // Filtrar por EMAIL
+                if (!string.IsNullOrEmpty(cmbCustomer.Text))
+                {
+                    filter += $"CustName LIKE '%{cmbCustomer.Text}%' AND ";
+                }
+
+                // Filtrar por OrderNumber
+                if (!string.IsNullOrEmpty(cmbOrderNumber.Text))
+                {
+                    filter += $"Id = {cmbOrderNumber.Text} AND ";
+                }
+
+                // Filtrar por ExternalId
+                if (!string.IsNullOrEmpty(txtSource.Text))
+                {
+                    filter += $"ExternalId LIKE '%{txtSource.Text}%' AND ";
+                }
+
+                // Filtrar por Status
+                if (!string.IsNullOrEmpty(cmbStatus.Text))
+                {
+                    filter += $"Status LIKE '%{cmbStatus.Text}%' AND ";
+                }
+
+                // Filtrar por Date si la casilla está marcada
+                if (chkDate.Checked && !string.IsNullOrEmpty(dpDate.Text))
+                {
+                    // Asegúrate de que dpDate.Text contenga una fecha válida
+                    DateTime date;
+                    if (DateTime.TryParse(dpDate.Text, out date))
+                    {
+                        filter += $"Date = '{date.ToShortDateString()}' AND ";
+                    }
+                }
+
+                // Eliminar el "AND" adicional al final del filtro
+                if (!string.IsNullOrEmpty(filter))
+                {
+                    filter = filter.Remove(filter.Length - 5); // Eliminar los últimos 5 caracteres (" AND ")
+                }
+
+                dt.DefaultView.RowFilter = filter;
+            }
+            catch
+            {
+                // Manejar cualquier excepción aquí, si es necesario
+            }
+
         }
         private void cmbCategory_TextChanged(object sender, EventArgs e)
         {
@@ -241,6 +340,21 @@ namespace JoJosInventory.Controls
         private void chkDate_CheckedChanged(object sender, EventArgs e)
         {
             dpDate.Enabled = chkDate.Checked;
+            FilterDgv();
+        }
+
+        private void txtLastRecords_KeyPress(object sender, KeyPressEventArgs e)
+        {
+            e.Handled = UtilityClass.Quantity_KeyPress(e);
+        }
+
+        private void txtLastRecords_TextChanged(object sender, EventArgs e)
+        {
+            searchFilters();
+        }
+
+        private void dpDate_ValueChanged(object sender, EventArgs e)
+        {
             FilterDgv();
         }
     }

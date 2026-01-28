@@ -5,6 +5,7 @@
         Controls.PrintedProducts Pp = new Controls.PrintedProducts();
         public PrintedProductsBase()
         {
+            this.AutoScaleMode = AutoScaleMode.Dpi;
             InitializeComponent();
             Pp.Dock = DockStyle.Fill;
             ShowPp();
@@ -13,6 +14,11 @@
         public void ShowPp()
         {
             this.Controls.Add(Pp);
+            Pp.searchFilters();
+        }
+
+        public void searchFilters()
+        {
             Pp.searchFilters();
         }
 

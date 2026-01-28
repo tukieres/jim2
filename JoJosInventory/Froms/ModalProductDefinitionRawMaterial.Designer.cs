@@ -43,10 +43,9 @@
             // 
             btnSave.BackColor = Color.Navy;
             btnSave.ForeColor = Color.White;
-            btnSave.Location = new Point(57, 204);
-            btnSave.Margin = new Padding(3, 4, 3, 4);
+            btnSave.Location = new Point(50, 153);
             btnSave.Name = "btnSave";
-            btnSave.Size = new Size(99, 40);
+            btnSave.Size = new Size(87, 30);
             btnSave.TabIndex = 7;
             btnSave.Text = "&Edit";
             btnSave.UseVisualStyleBackColor = false;
@@ -56,10 +55,9 @@
             // 
             btnCancel.BackColor = Color.Red;
             btnCancel.ForeColor = Color.White;
-            btnCancel.Location = new Point(163, 204);
-            btnCancel.Margin = new Padding(3, 4, 3, 4);
+            btnCancel.Location = new Point(143, 153);
             btnCancel.Name = "btnCancel";
-            btnCancel.Size = new Size(99, 40);
+            btnCancel.Size = new Size(87, 30);
             btnCancel.TabIndex = 8;
             btnCancel.Text = "&Cancel";
             btnCancel.UseVisualStyleBackColor = false;
@@ -68,10 +66,9 @@
             // chkRequired
             // 
             chkRequired.AutoSize = true;
-            chkRequired.Location = new Point(16, 100);
-            chkRequired.Margin = new Padding(3, 4, 3, 4);
+            chkRequired.Location = new Point(14, 75);
             chkRequired.Name = "chkRequired";
-            chkRequired.Size = new Size(91, 24);
+            chkRequired.Size = new Size(73, 19);
             chkRequired.TabIndex = 9;
             chkRequired.Text = "Required";
             chkRequired.UseVisualStyleBackColor = true;
@@ -81,9 +78,9 @@
             // 
             label3.AutoSize = true;
             label3.Font = new Font("Segoe UI", 9F, FontStyle.Bold, GraphicsUnit.Point);
-            label3.Location = new Point(16, 63);
+            label3.Location = new Point(14, 47);
             label3.Name = "label3";
-            label3.Size = new Size(42, 20);
+            label3.Size = new Size(34, 15);
             label3.TabIndex = 11;
             label3.Text = "SKU:";
             // 
@@ -91,19 +88,18 @@
             // 
             lblCategory.AutoSize = true;
             lblCategory.Font = new Font("Segoe UI", 9F, FontStyle.Bold, GraphicsUnit.Point);
-            lblCategory.Location = new Point(16, 19);
+            lblCategory.Location = new Point(14, 14);
             lblCategory.Name = "lblCategory";
-            lblCategory.Size = new Size(77, 20);
+            lblCategory.Size = new Size(60, 15);
             lblCategory.TabIndex = 10;
             lblCategory.Text = "Category:";
             // 
             // txtQty
             // 
             txtQty.Enabled = false;
-            txtQty.Location = new Point(91, 147);
-            txtQty.Margin = new Padding(3, 4, 3, 4);
+            txtQty.Location = new Point(80, 110);
             txtQty.Name = "txtQty";
-            txtQty.Size = new Size(171, 27);
+            txtQty.Size = new Size(150, 23);
             txtQty.TabIndex = 12;
             txtQty.TextAlign = HorizontalAlignment.Right;
             txtQty.KeyPress += txtQty_KeyPress;
@@ -112,9 +108,9 @@
             // 
             label1.AutoSize = true;
             label1.Font = new Font("Segoe UI", 9F, FontStyle.Bold, GraphicsUnit.Point);
-            label1.Location = new Point(16, 147);
+            label1.Location = new Point(14, 110);
             label1.Name = "label1";
-            label1.Size = new Size(74, 20);
+            label1.Size = new Size(58, 15);
             label1.TabIndex = 13;
             label1.Text = "Quantity:";
             // 
@@ -122,9 +118,9 @@
             // 
             lblCat.AutoSize = true;
             lblCat.Font = new Font("Segoe UI", 9F, FontStyle.Bold, GraphicsUnit.Point);
-            lblCat.Location = new Point(91, 19);
+            lblCat.Location = new Point(80, 14);
             lblCat.Name = "lblCat";
-            lblCat.Size = new Size(77, 20);
+            lblCat.Size = new Size(60, 15);
             lblCat.TabIndex = 14;
             lblCat.Text = "Category:";
             // 
@@ -132,18 +128,18 @@
             // 
             lblSku.AutoSize = true;
             lblSku.Font = new Font("Segoe UI", 9F, FontStyle.Bold, GraphicsUnit.Point);
-            lblSku.Location = new Point(91, 63);
+            lblSku.Location = new Point(80, 47);
             lblSku.Name = "lblSku";
-            lblSku.Size = new Size(42, 20);
+            lblSku.Size = new Size(34, 15);
             lblSku.TabIndex = 15;
             lblSku.Text = "SKU:";
             // 
             // ModalProductDefinitionRawMaterial
             // 
-            AutoScaleDimensions = new SizeF(8F, 20F);
-            AutoScaleMode = AutoScaleMode.Font;
+            AutoScaleDimensions = new SizeF(96F, 96F);
+            AutoScaleMode = AutoScaleMode.Dpi;
             AutoSize = true;
-            ClientSize = new Size(293, 260);
+            ClientSize = new Size(256, 195);
             ControlBox = false;
             Controls.Add(lblSku);
             Controls.Add(lblCat);
@@ -155,7 +151,6 @@
             Controls.Add(btnSave);
             Controls.Add(btnCancel);
             FormBorderStyle = FormBorderStyle.FixedSingle;
-            Margin = new Padding(3, 4, 3, 4);
             Name = "ModalProductDefinitionRawMaterial";
             StartPosition = FormStartPosition.CenterScreen;
             Text = "Edit Required Raw";

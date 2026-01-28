@@ -37,6 +37,8 @@
             btnDelete = new Button();
             imageList = new ImageList(components);
             pnSearch = new Panel();
+            label8 = new Label();
+            txtLastRecords = new TextBox();
             cmbOrderNumber = new ComboBox();
             chkDate = new CheckBox();
             dpDate = new DateTimePicker();
@@ -63,12 +65,12 @@
             // 
             dgv.AllowUserToOrderColumns = true;
             dgv.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dgv.Location = new Point(3, 61);
-            dgv.Margin = new Padding(3, 4, 3, 4);
+            dgv.Location = new Point(4, 187);
+            dgv.Margin = new Padding(4);
             dgv.Name = "dgv";
             dgv.RowHeadersWidth = 51;
             dgv.RowTemplate.Height = 25;
-            dgv.Size = new Size(666, 133);
+            dgv.Size = new Size(729, 125);
             dgv.TabIndex = 10;
             dgv.CellClick += dgv_CellClick;
             dgv.CellValueChanged += dgv_CellValueChanged;
@@ -83,9 +85,9 @@
             pnHeader.Controls.Add(btnDelete);
             pnHeader.Dock = DockStyle.Top;
             pnHeader.Location = new Point(0, 0);
-            pnHeader.Margin = new Padding(3, 4, 3, 4);
+            pnHeader.Margin = new Padding(4);
             pnHeader.Name = "pnHeader";
-            pnHeader.Size = new Size(709, 55);
+            pnHeader.Size = new Size(774, 51);
             pnHeader.TabIndex = 2;
             // 
             // label1
@@ -93,7 +95,8 @@
             label1.AutoSize = true;
             label1.Font = new Font("Segoe UI", 14F, FontStyle.Bold, GraphicsUnit.Point);
             label1.ForeColor = Color.White;
-            label1.Location = new Point(16, 11);
+            label1.Location = new Point(18, 10);
+            label1.Margin = new Padding(4, 0, 4, 0);
             label1.Name = "label1";
             label1.Size = new Size(208, 32);
             label1.TabIndex = 3;
@@ -107,10 +110,10 @@
             btnAdd.FlatStyle = FlatStyle.Flat;
             btnAdd.ForeColor = Color.White;
             btnAdd.ImageIndex = 1;
-            btnAdd.Location = new Point(514, 12);
-            btnAdd.Margin = new Padding(3, 4, 3, 4);
+            btnAdd.Location = new Point(560, 11);
+            btnAdd.Margin = new Padding(4);
             btnAdd.Name = "btnAdd";
-            btnAdd.Size = new Size(95, 43);
+            btnAdd.Size = new Size(104, 40);
             btnAdd.TabIndex = 0;
             btnAdd.Text = "&Add New";
             btnAdd.UseVisualStyleBackColor = false;
@@ -125,10 +128,10 @@
             btnDelete.FlatStyle = FlatStyle.Flat;
             btnDelete.ForeColor = Color.White;
             btnDelete.ImageIndex = 1;
-            btnDelete.Location = new Point(611, 12);
-            btnDelete.Margin = new Padding(3, 4, 3, 4);
+            btnDelete.Location = new Point(666, 11);
+            btnDelete.Margin = new Padding(4);
             btnDelete.Name = "btnDelete";
-            btnDelete.Size = new Size(74, 43);
+            btnDelete.Size = new Size(81, 40);
             btnDelete.TabIndex = 1;
             btnDelete.Text = "&Delete";
             btnDelete.UseVisualStyleBackColor = false;
@@ -145,6 +148,8 @@
             // pnSearch
             // 
             pnSearch.BackColor = Color.White;
+            pnSearch.Controls.Add(label8);
+            pnSearch.Controls.Add(txtLastRecords);
             pnSearch.Controls.Add(cmbOrderNumber);
             pnSearch.Controls.Add(chkDate);
             pnSearch.Controls.Add(dpDate);
@@ -161,31 +166,52 @@
             pnSearch.Controls.Add(label2);
             pnSearch.Controls.Add(btnExpand);
             pnSearch.Dock = DockStyle.Top;
-            pnSearch.Location = new Point(3, 4);
-            pnSearch.Margin = new Padding(3, 4, 3, 4);
+            pnSearch.Location = new Point(4, 4);
+            pnSearch.Margin = new Padding(4);
             pnSearch.Name = "pnSearch";
-            pnSearch.Size = new Size(675, 49);
+            pnSearch.Size = new Size(729, 175);
             pnSearch.TabIndex = 3;
+            // 
+            // label8
+            // 
+            label8.AutoSize = true;
+            label8.Location = new Point(480, 112);
+            label8.Margin = new Padding(4, 0, 4, 0);
+            label8.Name = "label8";
+            label8.Size = new Size(86, 20);
+            label8.TabIndex = 19;
+            label8.Text = "Last Record";
+            // 
+            // txtLastRecords
+            // 
+            txtLastRecords.Location = new Point(479, 136);
+            txtLastRecords.Margin = new Padding(4);
+            txtLastRecords.Name = "txtLastRecords";
+            txtLastRecords.Size = new Size(95, 27);
+            txtLastRecords.TabIndex = 9;
+            txtLastRecords.TextChanged += txtLastRecords_TextChanged;
+            txtLastRecords.KeyPress += txtLastRecords_KeyPress;
             // 
             // cmbOrderNumber
             // 
             cmbOrderNumber.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
             cmbOrderNumber.AutoCompleteSource = AutoCompleteSource.ListItems;
             cmbOrderNumber.FormattingEnabled = true;
-            cmbOrderNumber.Location = new Point(9, 144);
-            cmbOrderNumber.Margin = new Padding(3, 4, 3, 4);
+            cmbOrderNumber.Location = new Point(10, 135);
+            cmbOrderNumber.Margin = new Padding(4);
             cmbOrderNumber.Name = "cmbOrderNumber";
-            cmbOrderNumber.Size = new Size(187, 28);
-            cmbOrderNumber.TabIndex = 17;
+            cmbOrderNumber.Size = new Size(204, 28);
+            cmbOrderNumber.TabIndex = 7;
+            cmbOrderNumber.TextChanged += cmbCategory_TextChanged;
             // 
             // chkDate
             // 
             chkDate.AutoSize = true;
-            chkDate.Location = new Point(388, 83);
-            chkDate.Margin = new Padding(3, 4, 3, 4);
+            chkDate.Location = new Point(425, 78);
+            chkDate.Margin = new Padding(4);
             chkDate.Name = "chkDate";
             chkDate.Size = new Size(18, 17);
-            chkDate.TabIndex = 15;
+            chkDate.TabIndex = 4;
             chkDate.UseVisualStyleBackColor = true;
             chkDate.CheckedChanged += chkDate_CheckedChanged;
             // 
@@ -193,16 +219,18 @@
             // 
             dpDate.Enabled = false;
             dpDate.Format = DateTimePickerFormat.Short;
-            dpDate.Location = new Point(219, 77);
-            dpDate.Margin = new Padding(3, 4, 3, 4);
+            dpDate.Location = new Point(240, 72);
+            dpDate.Margin = new Padding(4);
             dpDate.Name = "dpDate";
-            dpDate.Size = new Size(163, 27);
-            dpDate.TabIndex = 16;
+            dpDate.Size = new Size(178, 27);
+            dpDate.TabIndex = 5;
+            dpDate.ValueChanged += dpDate_ValueChanged;
             // 
             // label7
             // 
             label7.AutoSize = true;
-            label7.Location = new Point(220, 119);
+            label7.Location = new Point(240, 111);
+            label7.Margin = new Padding(4, 0, 4, 0);
             label7.Name = "label7";
             label7.Size = new Size(109, 20);
             label7.TabIndex = 14;
@@ -210,16 +238,18 @@
             // 
             // txtSource
             // 
-            txtSource.Location = new Point(219, 144);
-            txtSource.Margin = new Padding(3, 4, 3, 4);
+            txtSource.Location = new Point(240, 135);
+            txtSource.Margin = new Padding(4);
             txtSource.Name = "txtSource";
-            txtSource.Size = new Size(187, 27);
-            txtSource.TabIndex = 13;
+            txtSource.Size = new Size(204, 27);
+            txtSource.TabIndex = 8;
+            txtSource.TextChanged += cmbCategory_TextChanged;
             // 
             // label6
             // 
             label6.AutoSize = true;
-            label6.Location = new Point(9, 119);
+            label6.Location = new Point(10, 111);
+            label6.Margin = new Padding(4, 0, 4, 0);
             label6.Name = "label6";
             label6.Size = new Size(60, 20);
             label6.TabIndex = 12;
@@ -230,11 +260,11 @@
             cmbStatus.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
             cmbStatus.AutoCompleteSource = AutoCompleteSource.ListItems;
             cmbStatus.FormattingEnabled = true;
-            cmbStatus.Location = new Point(438, 77);
-            cmbStatus.Margin = new Padding(3, 4, 3, 4);
+            cmbStatus.Location = new Point(479, 72);
+            cmbStatus.Margin = new Padding(4);
             cmbStatus.Name = "cmbStatus";
-            cmbStatus.Size = new Size(187, 28);
-            cmbStatus.TabIndex = 5;
+            cmbStatus.Size = new Size(204, 28);
+            cmbStatus.TabIndex = 6;
             cmbStatus.TextChanged += cmbCategory_TextChanged;
             // 
             // btnClear
@@ -245,11 +275,11 @@
             btnClear.FlatStyle = FlatStyle.Flat;
             btnClear.ForeColor = Color.White;
             btnClear.ImageIndex = 1;
-            btnClear.Location = new Point(592, 128);
-            btnClear.Margin = new Padding(3, 4, 3, 4);
+            btnClear.Location = new Point(638, 120);
+            btnClear.Margin = new Padding(4);
             btnClear.Name = "btnClear";
-            btnClear.Size = new Size(70, 43);
-            btnClear.TabIndex = 8;
+            btnClear.Size = new Size(76, 40);
+            btnClear.TabIndex = 11;
             btnClear.Text = "&Clear";
             btnClear.UseVisualStyleBackColor = false;
             btnClear.Click += btnClear_Click;
@@ -262,11 +292,11 @@
             btnSearch.FlatStyle = FlatStyle.Flat;
             btnSearch.ForeColor = Color.White;
             btnSearch.ImageIndex = 1;
-            btnSearch.Location = new Point(510, 128);
-            btnSearch.Margin = new Padding(3, 4, 3, 4);
+            btnSearch.Location = new Point(548, 120);
+            btnSearch.Margin = new Padding(4);
             btnSearch.Name = "btnSearch";
-            btnSearch.Size = new Size(74, 43);
-            btnSearch.TabIndex = 7;
+            btnSearch.Size = new Size(81, 40);
+            btnSearch.TabIndex = 10;
             btnSearch.Text = "&Search";
             btnSearch.UseVisualStyleBackColor = false;
             btnSearch.Visible = false;
@@ -275,7 +305,8 @@
             // label5
             // 
             label5.AutoSize = true;
-            label5.Location = new Point(438, 53);
+            label5.Location = new Point(479, 50);
+            label5.Margin = new Padding(4, 0, 4, 0);
             label5.Name = "label5";
             label5.Size = new Size(49, 20);
             label5.TabIndex = 7;
@@ -284,7 +315,8 @@
             // label4
             // 
             label4.AutoSize = true;
-            label4.Location = new Point(219, 52);
+            label4.Location = new Point(240, 49);
+            label4.Margin = new Padding(4, 0, 4, 0);
             label4.Name = "label4";
             label4.Size = new Size(41, 20);
             label4.TabIndex = 6;
@@ -293,7 +325,8 @@
             // label3
             // 
             label3.AutoSize = true;
-            label3.Location = new Point(8, 52);
+            label3.Location = new Point(9, 49);
+            label3.Margin = new Padding(4, 0, 4, 0);
             label3.Name = "label3";
             label3.Size = new Size(72, 20);
             label3.TabIndex = 5;
@@ -304,10 +337,10 @@
             cmbCustomer.AutoCompleteMode = AutoCompleteMode.SuggestAppend;
             cmbCustomer.AutoCompleteSource = AutoCompleteSource.ListItems;
             cmbCustomer.FormattingEnabled = true;
-            cmbCustomer.Location = new Point(8, 77);
-            cmbCustomer.Margin = new Padding(3, 4, 3, 4);
+            cmbCustomer.Location = new Point(9, 72);
+            cmbCustomer.Margin = new Padding(4);
             cmbCustomer.Name = "cmbCustomer";
-            cmbCustomer.Size = new Size(187, 28);
+            cmbCustomer.Size = new Size(204, 28);
             cmbCustomer.TabIndex = 3;
             cmbCustomer.TextChanged += cmbCategory_TextChanged;
             // 
@@ -315,7 +348,8 @@
             // 
             label2.AutoSize = true;
             label2.Font = new Font("Segoe UI", 12F, FontStyle.Bold, GraphicsUnit.Point);
-            label2.Location = new Point(3, 11);
+            label2.Location = new Point(4, 10);
+            label2.Margin = new Padding(4, 0, 4, 0);
             label2.Name = "label2";
             label2.Size = new Size(75, 28);
             label2.TabIndex = 1;
@@ -327,10 +361,10 @@
             btnExpand.FlatStyle = FlatStyle.Flat;
             btnExpand.ImageIndex = 1;
             btnExpand.ImageList = imageList;
-            btnExpand.Location = new Point(623, 11);
-            btnExpand.Margin = new Padding(3, 4, 3, 4);
+            btnExpand.Location = new Point(666, 9);
+            btnExpand.Margin = new Padding(4);
             btnExpand.Name = "btnExpand";
-            btnExpand.Size = new Size(43, 31);
+            btnExpand.Size = new Size(48, 29);
             btnExpand.TabIndex = 2;
             btnExpand.UseVisualStyleBackColor = true;
             btnExpand.Click += btnExpand_Click;
@@ -341,24 +375,24 @@
             FlPanel.BackColor = Color.Gray;
             FlPanel.Controls.Add(pnSearch);
             FlPanel.Controls.Add(dgv);
-            FlPanel.Location = new Point(16, 63);
-            FlPanel.Margin = new Padding(3, 4, 3, 4);
+            FlPanel.Location = new Point(18, 59);
+            FlPanel.Margin = new Padding(4);
             FlPanel.Name = "FlPanel";
-            FlPanel.Size = new Size(674, 379);
+            FlPanel.Size = new Size(735, 355);
             FlPanel.TabIndex = 4;
             FlPanel.SizeChanged += FlPanel_SizeChanged;
             // 
             // CustomerOrders
             // 
-            AutoScaleDimensions = new SizeF(8F, 20F);
-            AutoScaleMode = AutoScaleMode.Font;
+            AutoScaleDimensions = new SizeF(120F, 120F);
+            AutoScaleMode = AutoScaleMode.Dpi;
             BackColor = Color.Gray;
             Controls.Add(FlPanel);
             Controls.Add(pnHeader);
-            Margin = new Padding(3, 4, 3, 4);
+            Margin = new Padding(4);
             Name = "CustomerOrders";
-            Size = new Size(709, 459);
-            Load += PrintedProducts_Load;
+            Size = new Size(774, 430);
+            Load += CustomerOrders_Load;
             ((System.ComponentModel.ISupportInitialize)dgv).EndInit();
             pnHeader.ResumeLayout(false);
             pnHeader.PerformLayout();
@@ -380,13 +414,11 @@
         private Button btnAdd;
         private Button btnDelete;
         private Label label1;
-        private ComboBox cmbCategory;
         private Button btnSearch;
         private Label label5;
         private Label label4;
         private Label label3;
         private Button btnClear;
-        private ComboBox cmbSku;
         private Label label6;
         private Label label7;
         private TextBox textBox1;
@@ -397,5 +429,7 @@
         private TextBox txtSource;
         private ComboBox cmbStatus;
         private ComboBox cmbCustomer;
+        private Label label8;
+        private TextBox txtLastRecords;
     }
 }

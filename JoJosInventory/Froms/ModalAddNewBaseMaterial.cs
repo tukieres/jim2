@@ -9,6 +9,7 @@ namespace JoJosInventory.Froms
         BcRaw Raw = BcRaw.Instance;
         public ModalAddNewBaseMaterial()
         {
+            this.AutoScaleMode = AutoScaleMode.Dpi;
             InitializeComponent();
             cmbCategory.DataSource = lookup.RawCategories;
             cmbSku.DataSource = lookup.RawSku;
