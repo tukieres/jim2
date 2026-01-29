@@ -100,6 +100,8 @@ namespace JoJosInventory.Froms
             6	Cancelled
             */
 
+            bool hasError = false;
+
             //limpia el mapeo de las customer ordenes contra las manufacture ordenes
             this.Cursor = Cursors.WaitCursor;
             morder.ManufactureOrder_MappingClear(IMOrder.ToString());
@@ -108,8 +110,14 @@ namespace JoJosInventory.Froms
             //actualiza el status del Manufacture Order
             string? FinishDate = null;
             if (cmbStatus.SelectedValue.ToString() == "4") { FinishDate = dpFinish.Value.Date.ToString("yyyy-MM-dd"); }
-            morder.ManufactureOrderUpdate(login.Id, dpDate.Value.Date.ToString("yyyy-MM-dd"), FinishDate, cmbStatus.SelectedValue.ToString(), txtRequired.Text, IMOrder.ToString());
+            Base updateResult = morder.ManufactureOrderUpdate(login.Id, dpDate.Value.Date.ToString("yyyy-MM-dd"), FinishDate, cmbStatus.SelectedValue.ToString(), txtRequired.Text, IMOrder.ToString());
             this.Cursor = Cursors.Default;
+
+            if (updateResult.error)
+            {
+                MessageBox.Show(updateResult.message, "Error updating manufacture order", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                hasError = true;
+            }
 
             if (cmbStatus.SelectedValue.ToString() != "6") //si esta cancelada no la vuelve a mapear, asi no se bloquean las ordenes para futuros mapeos
             {
@@ -137,22 +145,24 @@ namespace JoJosInventory.Froms
                         if (isChecked)
                         {
                             int cmbSId = Int32.Parse(cmbStatus.SelectedValue.ToString()) - 1;
-                            string orderItemId = rowi.Cells["OrderItemsId"].Value.ToString();                            
+                            string orderItemId = rowi.Cells["OrderItemsId"].Value.ToString();
                             bs = morder.ManufactureOrder_OrderItemUpdate(orderItemId, cmbSId);
 
                             if (cmbStatus.SelectedValue.ToString() == "4")//Finished
                             {
                                 string OrderItemQty = rowi.Cells["Quantity"].Value.ToString();
                                 bc = Pproduct.PrintedProductsIncreaseOrdecrease(ProductId, OrderItemQty, "-");
+                                if (bc.error)
+                                {
+                                    MessageBox.Show(bc.message, "Error decreasing stock for order item", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                                    hasError = true;
+                                }
                             }
                             this.Cursor = Cursors.Default;
-                            if (!bs.error)
-                            {
-
-                            }
-                            else
+                            if (bs.error)
                             {
                                 MessageBox.Show(bs.message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                                hasError = true;
                             }
                         }
                     }
@@ -172,9 +182,17 @@ namespace JoJosInventory.Froms
             if (cmbStatus.SelectedValue.ToString() == "4")//Finished
             {
                 bc = Pproduct.PrintedProductsIncreaseOrdecrease(ProductId, txtRequired.Text, "+");
-                
+                if (bc.error)
+                {
+                    MessageBox.Show(bc.message, "Error adding manufactured products to stock", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    hasError = true;
+                }
             }
-            this.DialogResult = DialogResult.OK;
+
+            if (!hasError)
+            {
+                this.DialogResult = DialogResult.OK;
+            }
         }
 
         private void ManufactureOrder_RawMaterialUpdate(string IdRaw, string Valor, string statusMorder, string ValoO)

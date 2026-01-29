@@ -1381,8 +1381,8 @@ ORDER BY StatusId DESC
                 string sql = string.Format("SELECT [Id],[Name],[Sku],[City],[StockQuantity],[FullDescription] FROM [jojosInventory].[dbo].[Product] WHERE IsDeleted = 0");
                 if (!String.IsNullOrEmpty(category)) { sql = sql + " AND Name like '%" + category + "%'"; }
                 if (!String.IsNullOrEmpty(SKU)) { sql = sql + " AND Sku like '%" + SKU + "%'"; }
-                if (!String.IsNullOrEmpty(city)) { sql = sql + " AND City like '%" + SKU + "%'"; }
-                if (!String.IsNullOrEmpty(description)) { sql = sql + " AND FullDescription like '%" + SKU + "%'"; }
+                if (!String.IsNullOrEmpty(city)) { sql = sql + " AND City like '%" + city + "%'"; }
+                if (!String.IsNullOrEmpty(description)) { sql = sql + " AND FullDescription like '%" + description + "%'"; }
 
                 SqlCommand cmd = new SqlCommand(sql, connection);
                 using (SqlDataReader reader = cmd.ExecuteReader())
