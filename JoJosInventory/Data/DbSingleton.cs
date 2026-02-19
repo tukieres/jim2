@@ -428,8 +428,9 @@ WHERE ManufacturingOrder.Id = {0}", ManufactureOrderId);
             bs.error = false;
             bs.message = "";
 
-            string Symbol;
-            if (Sstatus == "4") { Symbol = "="; } else { Symbol = "<"; }
+            // Siempre buscar órdenes pendientes (Status < 3), la condición OR en el WHERE
+            // ya incluye las que están mapeadas a esta manufactura específica
+            string Symbol = "<";
             try
             {
                 string sql = string.Format(@"SELECT[Order].Id AS OrderId, OrderItems.Id AS OrderItemsId, Customers.Id AS CustomerId,
@@ -486,15 +487,17 @@ WHERE ManufacturingOrder.Id = {0}", ManufactureOrderId);
                 string deleteProductDefinitionSql = $"DELETE FROM [jojosInventory].[dbo].[ManufacturingOrder] WHERE Id IN ({parameterString})";
 
                 // Actualiza la cantidad de materia prima en RawMaterial
-                string updateRawMaterialSql = @"UPDATE [jojosInventory].[dbo].[RawMaterial] 
-                                SET AmountLocked = AmountLocked - (SELECT SUM(M.Quantity * PD.Quantity) 
-                                                                  FROM [jojosInventory].[dbo].[ManufacturingOrder] M 
-                                                                  JOIN [jojosInventory].[dbo].[ProductDefinition] PD ON M.IdProduct = PD.IdProduct 
-                                                                  WHERE M.Id IN (" + parameterString + @")) 
-                                WHERE RawMaterial.Id IN (SELECT PD.IdRawMaterial 
-                                                       FROM [jojosInventory].[dbo].[ManufacturingOrder] M 
-                                                       JOIN [jojosInventory].[dbo].[ProductDefinition] PD ON M.IdProduct = PD.IdProduct 
-                                                       WHERE M.Id IN (" + parameterString + "))";
+                // Solo restar AmountLocked para órdenes en status 2 (Recibida) o 3 (En Proceso),
+                // ya que las órdenes Finalizadas (4) o Canceladas (6) ya decrementaron AmountLocked al cambiar de status.
+                string updateRawMaterialSql = @"UPDATE [jojosInventory].[dbo].[RawMaterial]
+                                SET AmountLocked = AmountLocked - ISNULL((SELECT SUM(M.Quantity * PD.Quantity)
+                                                                  FROM [jojosInventory].[dbo].[ManufacturingOrder] M
+                                                                  JOIN [jojosInventory].[dbo].[ProductDefinition] PD ON M.IdProduct = PD.IdProduct
+                                                                  WHERE M.Id IN (" + parameterString + @") AND M.Status IN (2, 3)), 0)
+                                WHERE RawMaterial.Id IN (SELECT PD.IdRawMaterial
+                                                       FROM [jojosInventory].[dbo].[ManufacturingOrder] M
+                                                       JOIN [jojosInventory].[dbo].[ProductDefinition] PD ON M.IdProduct = PD.IdProduct
+                                                       WHERE M.Id IN (" + parameterString + @") AND M.Status IN (2, 3))";
 
                 using (SqlCommand cmdUpdateOrderItems = new SqlCommand(updateOrderItemsSql, connection, transaction))
                 {
@@ -611,8 +614,8 @@ WHERE
 Category LIKE '%{1}%' AND
 SKU LIKE '%{2}%' AND
 CITY LIKE '%{3}%' AND
-StatusM LIKE '%{4}%' {5} 
-ORDER BY MoID", topH, Category, SKU, CITY, StatusM, dates);
+StatusM LIKE '%{4}%' {5}
+ORDER BY MoID DESC", topH, Category, SKU, CITY, StatusM, dates);
 
                 SqlCommand cmd = new SqlCommand(sql, connection);
                 using (SqlDataReader reader = cmd.ExecuteReader())
