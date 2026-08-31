@@ -14,6 +14,7 @@ db.CreateConnection(Conn);
 var morder = BcManufactureOrder.Instance;
 var raw = BcRaw.Instance;
 var printed = BcPrinted.Instance;
+var corder = BcCustomerOrder.Instance;
 
 int pass = 0, fail = 0;
 
@@ -427,6 +428,122 @@ Reset();
 
     var qsbp = reportes.QuantitySoldByPeriod(from, to);
     Check("QuantitySoldByPeriod sin error", !qsbp.error, qsbp.message);
+}
+
+// ============ 15. guardado completo de orden de manufactura (los 7 pasos)
+// Replica la secuencia del modal de escritorio: limpiar mapeo, actualizar la orden, remapear
+// las ordenes de cliente marcadas, mover sus OrderItems, ajustar materia prima y, si se
+// finaliza, mover el stock del producto. Todo dentro de una unidad de trabajo.
+// Se escribe ANTES que la pantalla web, para programar contra esto y no al reves.
+Section("15. Guardado completo de orden de manufactura");
+Reset();
+{
+    var (p, a, b) = SeedProduct();
+
+    // Orden de cliente con una linea pendiente del producto
+    Exec($@"INSERT INTO [Order] (CustomerId,OrderNumber,ExternalId,[Date],[Status],Comments,IdUser)
+            VALUES (1,'ORD-9','X-9','2026-08-31',1,'',1);");
+    int ord = Scalar("SELECT Id FROM [Order] WHERE OrderNumber='ORD-9'");
+    Exec($"INSERT INTO OrderItems (IdOrder,IdProduct,Quantity,[Status]) VALUES ({ord},{p},10,1);");
+    int itemId = Scalar($"SELECT Id FROM OrderItems WHERE IdOrder={ord} AND IdProduct={p}");
+
+    int stockAntes = Stock(p);
+
+    // ---- crear la orden y reservar (lo que hace el modal Add) ----
+    Check("BeginWork", !morder.BeginWork().error);
+    var creada = morder.ManufactureOrderCreate("1", p.ToString(), "2026-08-31", "2", "10");
+    int mo = Convert.ToInt32(((DataTable)creada.objet).Rows[0][0]);
+    morder.ManufactureOrder_MappingCreate(ord.ToString(), mo.ToString(), p.ToString());
+    morder.ManufactureOrder_OrderItemUpdate(ord.ToString(), p.ToString());   // item -> en proceso
+    morder.ManufactureOrder_RawMaterialReserve(mo.ToString(), a.ToString(), "20");
+    morder.ManufactureOrder_RawMaterialReserve(mo.ToString(), b.ToString(), "30");
+    Check("CommitWork del alta", !morder.CommitWork().error);
+
+    Check("reserva A = 20", Locked(a) == 20, $"fue {Locked(a)}");
+    Check("reserva B = 30", Locked(b) == 30, $"fue {Locked(b)}");
+    Check("el mapeo quedo", Scalar($"SELECT COUNT(1) FROM Order_ManufacturingOrder_Mapping WHERE IdManufacturingOrder={mo}") == 1);
+
+    // ---- finalizar (los 7 pasos del modal Edit) ----
+    Check("BeginWork del cierre", !morder.BeginWork().error);
+    morder.ManufactureOrder_MappingClear(mo.ToString());                                   // 1
+    morder.ManufactureOrderUpdate("1", "2026-08-31", "2026-08-31", "4", "10", mo.ToString()); // 2
+    morder.ManufactureOrder_MappingCreate(ord.ToString(), mo.ToString(), p.ToString());     // 3
+    morder.ManufactureOrder_OrderItemUpdate(itemId.ToString(), 3);                          // 4  status 4-1
+    printed.PrintedProductsIncreaseOrdecrease(p, "10", "-");                                // 5  descuenta lo vendido
+    morder.ManufactureOrder_RawMaterialUpdate(mo.ToString(), a.ToString(), "20", "4");      // 6
+    morder.ManufactureOrder_RawMaterialUpdate(mo.ToString(), b.ToString(), "30", "4");
+    printed.PrintedProductsIncreaseOrdecrease(p, "10", "+");                                // 7  suma lo fabricado
+    Check("CommitWork del cierre", !morder.CommitWork().error);
+
+    Check("consume A: 1000-20 = 980", OnHand(a) == 980, $"fue {OnHand(a)}");
+    Check("suelta la reserva de A", Locked(a) == 0, $"fue {Locked(a)}");
+    Check("suelta la reserva de B", Locked(b) == 0, $"fue {Locked(b)}");
+    Check("snapshot de la orden vacio", Scalar($"SELECT COUNT(1) FROM ManufacturingOrderMaterial WHERE IdManufacturingOrder={mo}") == 0);
+    Check("el order item quedo completado (3)", Scalar($"SELECT [Status] FROM OrderItems WHERE Id={itemId}") == 3);
+    // -10 vendido +10 fabricado sobre el stock inicial
+    Check("stock del producto sin cambio neto", Stock(p) == stockAntes, $"fue {Stock(p)} y antes {stockAntes}");
+}
+
+// ============ 16. el guardado es todo o nada
+Section("16. Si un paso del guardado falla, no queda nada aplicado");
+Reset();
+{
+    var (p, a, b) = SeedProduct();
+    int lockedAntes = Locked(a);
+    int ordenesAntes = Scalar("SELECT COUNT(1) FROM ManufacturingOrder");
+
+    morder.BeginWork();
+    var creada = morder.ManufactureOrderCreate("1", p.ToString(), "2026-08-31", "2", "10");
+    int mo = Convert.ToInt32(((DataTable)creada.objet).Rows[0][0]);
+    morder.ManufactureOrder_RawMaterialReserve(mo.ToString(), a.ToString(), "20");
+
+    // Un status no soportado: la pantalla debe abortar en vez de seguir.
+    var falla = morder.ManufactureOrder_RawMaterialUpdate(mo.ToString(), b.ToString(), "30", "99");
+    Check("el status invalido devuelve error", falla.error, "no devolvio error");
+
+    morder.RollbackWork();   // lo que hace el finally de la pantalla
+
+    Check("la orden no quedo creada", Scalar("SELECT COUNT(1) FROM ManufacturingOrder") == ordenesAntes,
+          $"hay {Scalar("SELECT COUNT(1) FROM ManufacturingOrder")}");
+    Check("la reserva no quedo aplicada", Locked(a) == lockedAntes, $"fue {Locked(a)}");
+    Check("no quedaron filas de snapshot", Scalar("SELECT COUNT(1) FROM ManufacturingOrderMaterial") == 0);
+}
+
+// ============ 17. guardado de orden de cliente
+// CustomerOrdersEdit borra las lineas no completadas y las reinserta, descontando stock de
+// las que pasan a completadas. Todo eso ahora va dentro de una transaccion.
+Section("17. Guardar una orden de cliente");
+Reset();
+{
+    var (p, a, b) = SeedProduct();
+    Exec($@"INSERT INTO [Order] (CustomerId,OrderNumber,ExternalId,[Date],[Status],Comments,IdUser)
+            VALUES (1,'ORD-7','X-7','2026-08-31',1,'',1);");
+    int ord = Scalar("SELECT Id FROM [Order] WHERE OrderNumber='ORD-7'");
+    int stockAntes = Stock(p);
+
+    // El formato de 'lista' es "(idItem,idProducto,cantidad,status) ,(...)"
+    var guardado = corder.CustomerOrdersEdit(ord.ToString(), "X-7", "2026-08-31", "1", "sin acentos",
+                                             "1", $"(0,{p},4,1)", "1");
+    Check("guardar la orden sin error", !guardado.error, guardado.message);
+    Check("la linea quedo insertada", Scalar($"SELECT COUNT(1) FROM OrderItems WHERE IdOrder={ord}") == 1,
+          $"hay {Scalar($"SELECT COUNT(1) FROM OrderItems WHERE IdOrder={ord}")}");
+    Check("una linea pendiente no descuenta stock", Stock(p) == stockAntes, $"fue {Stock(p)}");
+
+    // Ahora la misma linea como completada (status 3): ahi si descuenta.
+    var completado = corder.CustomerOrdersEdit(ord.ToString(), "X-7", "2026-08-31", "3", "sin acentos",
+                                               "1", $"(0,{p},4,3)", "1");
+    Check("completar sin error", !completado.error, completado.message);
+    Check("completar descuenta 4 del stock", Stock(p) == stockAntes - 4, $"fue {Stock(p)}");
+
+    // Repetir el guardado no debe volver a descontar: el guard busca una linea en status 3.
+    corder.CustomerOrdersEdit(ord.ToString(), "X-7", "2026-08-31", "3", "sin acentos",
+                              "1", $"(0,{p},4,3)", "1");
+    Check("guardar de nuevo NO descuenta otra vez", Stock(p) == stockAntes - 4, $"fue {Stock(p)}");
+
+    // Un apostrofo en los comentarios ya no rompe el guardado (va parametrizado).
+    var conComilla = corder.CustomerOrdersEdit(ord.ToString(), "X-7", "2026-08-31", "3", "cliente d'Angelo",
+                                               "1", $"(0,{p},4,3)", "1");
+    Check("un apostrofo en comentarios no rompe el guardado", !conComilla.error, conComilla.message);
 }
 
 Console.WriteLine("\n" + new string('-', 60));
