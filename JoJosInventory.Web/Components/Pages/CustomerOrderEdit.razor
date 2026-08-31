@@ -1,0 +1,229 @@
+@page "/customer-orders/{Id:int}"
+@attribute [Authorize(Policy = Acl.CustomerOrders)]
+@inject BcCustomerOrder Orders
+@inject LookUp Lookup
+@inject ISnackbar Snackbar
+@inject IDialogService Dialogs
+@inject AuthenticationStateProvider AuthState
+
+<PageTitle>Orden @Id — JoJos Inventory</PageTitle>
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-4">
+    <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Href="/customer-orders" />
+    <MudText Typo="Typo.h5">Orden de cliente @Id</MudText>
+</MudStack>
+
+@if (error != null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@error</MudAlert>
+}
+
+@if (Completada)
+{
+    @* Decisión tomada: una orden completada se muestra en solo lectura y se dice por qué.
+       El escritorio deshabilitaba el panel pero dejaba la grilla editable — la línea que la
+       bloqueaba está comentada — así que los cambios se descartaban en silencio. *@
+    <MudAlert Severity="Severity.Info" Class="mb-4">
+        Esta orden está completada, así que se muestra en solo lectura. Su stock ya se descontó;
+        modificarla exigiría revertir ese movimiento.
+    </MudAlert>
+}
+
+<MudPaper Class="pa-4 mb-4" Elevation="0" Outlined="true">
+    <MudGrid Spacing="3">
+        <MudItem xs="12" sm="4">
+            <MudSelect @bind-Value="customerId" Label="Cliente" Dense="true" Disabled="@Completada">
+                @foreach (var c in Lookup.Customers ?? new Dictionary<int, string>())
+                {
+                    <MudSelectItem Value="@c.Key">@c.Value</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="3">
+            <MudTextField @bind-Value="externalId" Label="Order Source #" Immediate="true" Disabled="@Completada" />
+        </MudItem>
+        <MudItem xs="12" sm="2">
+            <MudDatePicker @bind-Date="fecha" Label="Recibida" DateFormat="dd/MM/yyyy" Disabled="@Completada" />
+        </MudItem>
+        <MudItem xs="12" sm="3">
+            <MudSelect @bind-Value="statusId" Label="Status" Dense="true" Disabled="@Completada">
+                @foreach (var s in Lookup.OrderStatusType ?? new Dictionary<int, string>())
+                {
+                    <MudSelectItem Value="@s.Key">@s.Value</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12">
+            <MudTextField @bind-Value="comentarios" Label="Comentarios" Lines="2" Immediate="true" Disabled="@Completada" />
+        </MudItem>
+    </MudGrid>
+</MudPaper>
+
+<MudText Typo="Typo.h6" Class="mb-2">Productos de la orden</MudText>
+<MudPaper Class="pa-3 mb-4" Elevation="0" Outlined="true">
+    <MudGrid Spacing="2" Class="mb-2">
+        <MudItem xs="12" sm="6">
+            <MudTextField @bind-Value="filtro" Label="Filtrar producto" Immediate="true" />
+        </MudItem>
+        <MudItem xs="12" sm="6" Class="d-flex align-center">
+            <MudCheckBox @bind-Value="soloConCantidad" Label="Solo los pedidos" />
+        </MudItem>
+    </MudGrid>
+
+    <MudTable Items="@LineasVisibles" Dense="true" Hover="true" FixedHeader="true"
+              Height="400px" Breakpoint="Breakpoint.None" RowsPerPage="100">
+        <HeaderContent>
+            <MudTh>Categoría</MudTh>
+            <MudTh>SKU</MudTh>
+            <MudTh>Ciudad</MudTh>
+            <MudTh style="text-align:right">Existencia</MudTh>
+            <MudTh style="text-align:right">Cantidad pedida</MudTh>
+            <MudTh>Status</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>@context.Categoria</MudTd>
+            <MudTd>@context.Sku</MudTd>
+            <MudTd>@context.Ciudad</MudTd>
+            <MudTd style="text-align:right">@context.Existencia</MudTd>
+            <MudTd style="text-align:right">
+                <MudNumericField T="int" Value="@context.Cantidad" Disabled="@Completada"
+                                 ValueChanged="@(v => context.Cantidad = v < 0 ? 0 : v)"
+                                 Min="0" HideSpinButtons="true" Margin="Margin.Dense"
+                                 Style="max-width:8rem; margin-left:auto" />
+            </MudTd>
+            <MudTd>
+                <MudSelect T="int" Value="@context.StatusId" Disabled="@Completada" Dense="true"
+                           ValueChanged="@(v => context.StatusId = v)" Style="max-width:11rem">
+                    @foreach (var s in Lookup.OrdersItemStatus ?? new Dictionary<int, string>())
+                    {
+                        @if (s.Key > 0)
+                        {
+                            <MudSelectItem Value="@s.Key">@s.Value</MudSelectItem>
+                        }
+                    }
+                </MudSelect>
+            </MudTd>
+        </RowTemplate>
+        <PagerContent><MudTablePager PageSizeOptions="new[] { 50, 100, 250 }" /></PagerContent>
+    </MudTable>
+</MudPaper>
+
+@if (!Completada)
+{
+    @* Guardado explícito: el escritorio guardaba la orden ENTERA al salir de cada celda de
+       cantidad, vía BeginInvoke, reescribiendo todas las líneas en cada edición. *@
+    <MudStack Row="true" Spacing="2">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@guardando"
+                   StartIcon="@Icons.Material.Filled.Save" OnClick="Guardar">Guardar orden</MudButton>
+        <MudButton Variant="Variant.Outlined" Href="/customer-orders">Cancelar</MudButton>
+    </MudStack>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private class Linea
+    {
+        public int ProductId { get; set; }
+        public int OrderItemId { get; set; }
+        public string Categoria { get; set; } = string.Empty;
+        public string Sku { get; set; } = string.Empty;
+        public string Ciudad { get; set; } = string.Empty;
+        public int Existencia { get; set; }
+        public int Cantidad { get; set; }
+        public int StatusId { get; set; } = 1;
+    }
+
+    private int customerId, statusId = 1;
+    private string externalId = string.Empty, comentarios = string.Empty;
+    private DateTime? fecha = DateTime.Today;
+    private List<Linea> lineas = new();
+    private string filtro = string.Empty;
+    private bool soloConCantidad = true;
+    private bool guardando;
+    private string? error;
+    private string userId = "0";
+
+    private const int StatusCompletada = 3;
+    private bool Completada => statusId == StatusCompletada;
+
+    private IEnumerable<Linea> LineasVisibles => lineas
+        .Where(l => !soloConCantidad || l.Cantidad > 0)
+        .Where(l => filtro.Length == 0
+                    || l.Categoria.Contains(filtro, StringComparison.OrdinalIgnoreCase)
+                    || l.Sku.Contains(filtro, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync()
+    {
+        var estado = await AuthState.GetAuthenticationStateAsync();
+        userId = estado.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "0";
+        Cargar();
+    }
+
+    private void Cargar()
+    {
+        Base cab = Orders.CustomerOrderId(Id);
+        if (cab.objet is DataTable dtc && dtc.Rows.Count > 0)
+        {
+            DataRow r = dtc.Rows[0];
+            customerId = r[1] == DBNull.Value ? 0 : Convert.ToInt32(r[1]);
+            externalId = r[3]?.ToString() ?? string.Empty;
+            if (r[5] != DBNull.Value) { fecha = Convert.ToDateTime(r[5]); }
+            statusId = r[6] == DBNull.Value ? 1 : Convert.ToInt32(r[6]);
+            comentarios = r[8]?.ToString() ?? string.Empty;
+        }
+
+        Base det = Orders.CustomerOrderDefinition(Id);
+        if (det.error) { error = det.message; return; }
+        if (det.objet is not DataTable dt) { return; }
+
+        lineas = dt.Rows.Cast<DataRow>()
+            .Where(r => r["ProductId"] != DBNull.Value)
+            .Select(r => new Linea
+            {
+                ProductId = Convert.ToInt32(r["ProductId"]),
+                OrderItemId = r["OrderItemId"] == DBNull.Value ? 0 : Convert.ToInt32(r["OrderItemId"]),
+                Categoria = r["Category"]?.ToString() ?? string.Empty,
+                Sku = r["Sku"]?.ToString() ?? string.Empty,
+                Ciudad = r["City"]?.ToString() ?? string.Empty,
+                Existencia = r["OnHand"] == DBNull.Value ? 0 : Convert.ToInt32(r["OnHand"]),
+                Cantidad = r["Required"] == DBNull.Value ? 0 : Convert.ToInt32(r["Required"]),
+                StatusId = r["StatusId"] == DBNull.Value ? 1 : Convert.ToInt32(r["StatusId"]),
+            })
+            .OrderByDescending(l => l.Cantidad).ThenBy(l => l.Categoria).ThenBy(l => l.Sku)
+            .ToList();
+    }
+
+    private async Task Guardar()
+    {
+        if (statusId == StatusCompletada)
+        {
+            bool ok = await Dialogs.ConfirmAsync(
+                "Completar la orden",
+                "Al completarla se descuenta del stock la cantidad de cada línea y la orden queda "
+                + "en solo lectura. ¿Continuar?", "Completar");
+            if (!ok) { return; }
+        }
+
+        guardando = true;
+        error = null;
+        try
+        {
+            // Formato que espera CustomerOrdersEdit: "(idItem,idProducto,cantidad,status)"
+            // separados por coma. Se arma desde el modelo completo, no desde lo visible.
+            string lista = string.Join(" ,", lineas
+                .Where(l => l.Cantidad > 0)
+                .Select(l => $"({l.OrderItemId},{l.ProductId},{l.Cantidad},{l.StatusId})"));
+
+            Base bs = Orders.CustomerOrdersEdit(
+                Id.ToString(), externalId, (fecha ?? DateTime.Today).ToString("yyyy-MM-dd"),
+                statusId.ToString(), comentarios, userId, lista, customerId.ToString());
+
+            if (bs.error) { error = bs.message; return; }
+
+            Snackbar.Add("Orden guardada.", Severity.Success);
+            Cargar();
+        }
+        finally { guardando = false; }
+    }
+}

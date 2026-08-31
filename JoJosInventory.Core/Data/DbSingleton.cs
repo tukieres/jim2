@@ -1260,12 +1260,22 @@ ORDER BY StatusId DESC
                                                 OrderStatusType ON [Order].Status = OrderStatusType.Id
                                                 WHERE [Order].IsDelete = 0 AND Customers.IsDelete = 0", h);
 
-                if (!String.IsNullOrEmpty(email)) { sql = sql + " AND email like '%" + email + "%'"; }
-                if (!String.IsNullOrEmpty(date)) { sql = sql + " AND [Order].Date = '" + date + "'"; }
-
+                // status, Order y Source se recibían como parámetros y se descartaban: la
+                // pantalla de escritorio los filtraba en memoria sobre el resultado completo.
+                // Al filtrar en servidor tienen que aplicarse aquí.
+                if (!String.IsNullOrEmpty(email)) { sql += " AND email LIKE @email"; }
+                if (!String.IsNullOrEmpty(date)) { sql += " AND CAST([Order].Date AS DATE) = @date"; }
+                if (!String.IsNullOrEmpty(status)) { sql += " AND [Order].Status = @status"; }
+                if (!String.IsNullOrEmpty(Order)) { sql += " AND CAST([Order].Id AS NVARCHAR(50)) LIKE @order"; }
+                if (!String.IsNullOrEmpty(Source)) { sql += " AND [Order].ExternalId LIKE @source"; }
 
                 sql = sql + " ORDER BY [Order].Id DESC";
                 SqlCommand cmd = NewCommand(sql);
+                if (!String.IsNullOrEmpty(email)) { cmd.Parameters.AddWithValue("@email", "%" + email + "%"); }
+                if (!String.IsNullOrEmpty(date)) { cmd.Parameters.AddWithValue("@date", date); }
+                if (!String.IsNullOrEmpty(status)) { cmd.Parameters.AddWithValue("@status", status); }
+                if (!String.IsNullOrEmpty(Order)) { cmd.Parameters.AddWithValue("@order", "%" + Order + "%"); }
+                if (!String.IsNullOrEmpty(Source)) { cmd.Parameters.AddWithValue("@source", "%" + Source + "%"); }
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();

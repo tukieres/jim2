@@ -1,11 +1,133 @@
 @page "/customer-orders"
 @attribute [Authorize(Policy = Acl.CustomerOrders)]
-
-@* La policy es lo que protege la sección. En el escritorio el control de acceso era solo
-   ocultar el botón del menú, y los datos se cargaban antes de comprobarlo. *@
+@inject BcCustomerOrder Orders
+@inject LookUp Lookup
+@inject IDialogService Dialogs
 
 <PageTitle>Customer Orders — JoJos Inventory</PageTitle>
 
 <MudText Typo="Typo.h5" Class="mb-4">Customer Orders</MudText>
 
-<MudAlert Severity="Severity.Info">Pendiente de portar.</MudAlert>
+<MudPaper Class="pa-3 mb-4" Elevation="0" Outlined="true">
+    <MudGrid Spacing="2">
+        <MudItem xs="12" sm="3">
+            <MudSelect T="string" @bind-Value="fCliente" Label="Cliente" Dense="true" Clearable="true">
+                @foreach (var c in Lookup.Customers ?? new Dictionary<int, string>())
+                {
+                    <MudSelectItem Value="@c.Value">@c.Value</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="2">
+            <MudTextField @bind-Value="fOrden" Label="Nº de orden" Immediate="true" />
+        </MudItem>
+        <MudItem xs="12" sm="2">
+            <MudTextField @bind-Value="fOrigen" Label="Order Source #" Immediate="true" />
+        </MudItem>
+        <MudItem xs="12" sm="2">
+            <MudSelect T="string" @bind-Value="fStatus" Label="Status" Dense="true" Clearable="true">
+                @foreach (var s in Lookup.OrderStatusType ?? new Dictionary<int, string>())
+                {
+                    <MudSelectItem Value="@s.Key.ToString()">@s.Value</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="3" Class="d-flex align-center gap-2 flex-wrap">
+            @* Todos estos filtros van al servidor. En el escritorio, status, nº de orden y
+               origen se recibían como parámetros y se descartaban: se filtraba en memoria. *@
+            <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Search" OnClick="Buscar">Buscar</MudButton>
+            <MudButton Variant="Variant.Outlined" OnClick="Limpiar">Limpiar</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Error" Disabled="@(seleccion.Count == 0)"
+                       StartIcon="@Icons.Material.Filled.Delete" OnClick="Borrar">
+                Borrar (@seleccion.Count)
+            </MudButton>
+        </MudItem>
+    </MudGrid>
+</MudPaper>
+
+@if (error != null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@error</MudAlert>
+}
+
+<DataTableGrid Table="@tabla" Loading="@cargando" Columns="@columnas"
+               Selectable="true" @bind-SelectedRows="seleccion"
+               EmptyText="No hay órdenes que coincidan.">
+    <RowActions Context="row">
+        <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small"
+                       Href="@($"/customer-orders/{row["Id"]}")" />
+    </RowActions>
+</DataTableGrid>
+
+@code {
+    private string? fCliente, fStatus;
+    private string fOrden = string.Empty, fOrigen = string.Empty;
+    private DataTable? tabla;
+    private HashSet<DataRow> seleccion = new();
+    private bool cargando;
+    private string? error;
+
+    private readonly List<DataTableGrid.Column> columnas = new()
+    {
+        new("CustName", "Cliente - Ciudad"),
+        new("OrderNumber", "Orden #"),
+        new("ExternalId", "Order Source #"),
+        new("Date", "Recibida"),
+        new("FinishDate", "Terminada"),
+        new("Status", "Status"),
+    };
+
+    protected override void OnInitialized() => Buscar();
+
+    private void Buscar()
+    {
+        cargando = true;
+        error = null;
+        try
+        {
+            // El "cliente" del combo es "Store City"; el filtro del servidor es por email, así
+            // que se manda vacío y se usa el resto. Se conserva el TOP del escritorio.
+            Base bs = Orders.CustomerOrdersSearch("100", string.Empty, string.Empty,
+                                                  fStatus ?? string.Empty,
+                                                  fOrden.Trim(), fOrigen.Trim());
+            if (bs.error) { error = bs.message; tabla = null; }
+            else
+            {
+                tabla = bs.objet as DataTable;
+                // El cliente no tiene filtro en la consulta: se aplica sobre el resultado.
+                if (tabla != null && !string.IsNullOrEmpty(fCliente))
+                {
+                    var filtrada = tabla.Clone();
+                    foreach (DataRow r in tabla.Rows)
+                    {
+                        if ((r["CustName"]?.ToString() ?? string.Empty)
+                            .Contains(fCliente, StringComparison.OrdinalIgnoreCase))
+                        {
+                            filtrada.ImportRow(r);
+                        }
+                    }
+                    tabla = filtrada;
+                }
+            }
+            seleccion = new HashSet<DataRow>();
+        }
+        finally { cargando = false; }
+    }
+
+    private void Limpiar()
+    {
+        fCliente = fStatus = null;
+        fOrden = fOrigen = string.Empty;
+        Buscar();
+    }
+
+    private async Task Borrar()
+    {
+        if (!await Dialogs.ConfirmAsync("Confirmar", $"¿Borrar {seleccion.Count} orden(es)?", "Borrar")) { return; }
+
+        Base bs = Orders.CustomerOrdersDelete(DataTableGrid.IdList(seleccion));
+        if (bs.error) { error = bs.message; return; }
+        Buscar();
+    }
+}
