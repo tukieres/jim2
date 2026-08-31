@@ -1,0 +1,80 @@
+@inject BcRaw Raw
+
+<MudDialog>
+    <DialogContent>
+        @if (error != null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mb-3">@error</MudAlert>
+        }
+        <MudTextField @bind-Value="name" Label="Categoría" Immediate="true" Class="mb-3" />
+        <MudTextField @bind-Value="sku" Label="SKU" Immediate="true" Class="mb-3" />
+        <MudNumericField @bind-Value="qty" Label="Cantidad en existencia" Immediate="true"
+                         HideSpinButtons="true" Class="mb-3" />
+        <MudCheckBox @bind-Value="tieneVencimiento" Label="Tiene fecha de vencimiento" />
+        @if (tieneVencimiento)
+        {
+            <MudDatePicker @bind-Date="dueDate" Label="Vence" DateFormat="dd/MM/yyyy" />
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => Dialog.Cancel())">Cancelar</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="@(!Valido)" OnClick="Guardar">
+            Guardar
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+
+    /// <summary>Null para alta; la fila del material para edición.</summary>
+    [Parameter] public DataRow? Row { get; set; }
+
+    private string name = string.Empty;
+    private string sku = string.Empty;
+    private double qty;
+    private double qtyOriginal;
+    private bool tieneVencimiento;
+    private DateTime? dueDate;
+    private string? error;
+
+    private bool Valido => name.Trim().Length > 0 && sku.Trim().Length > 0;
+
+    protected override void OnInitialized()
+    {
+        if (Row == null) { return; }
+        name = Row["Name"]?.ToString() ?? string.Empty;
+        sku = Row["Sku"]?.ToString() ?? string.Empty;
+        qty = Row["CurrentAmount"] == DBNull.Value ? 0 : Convert.ToDouble(Row["CurrentAmount"]);
+        qtyOriginal = qty;
+        if (Row["DueDate"] != DBNull.Value)
+        {
+            tieneVencimiento = true;
+            dueDate = Convert.ToDateTime(Row["DueDate"]);
+        }
+    }
+
+    private void Guardar()
+    {
+        error = null;
+        DateOnly? vence = tieneVencimiento && dueDate != null ? DateOnly.FromDateTime(dueDate.Value) : null;
+
+        Base bs;
+        if (Row == null)
+        {
+            bs = Raw.BaseMaterialAdd(name.Trim(), sku.Trim(), vence, qty.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+        else
+        {
+            // updateQty solo si el usuario cambió la cantidad: reescribirla en cada guardado
+            // revierte los movimientos ocurridos mientras el diálogo estuvo abierto.
+            bool cambioCantidad = Math.Abs(qty - qtyOriginal) > 0.0001;
+            bs = Raw.BaseMaterialEdit(Convert.ToInt32(Row["Id"]), name.Trim(), sku.Trim(), vence,
+                                      qty.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                                      cambioCantidad);
+        }
+
+        if (bs.error) { error = bs.message; return; }
+        Dialog.Close(DialogResult.Ok(true));
+    }
+}

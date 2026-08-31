@@ -1663,12 +1663,19 @@ ORDER BY StatusId DESC
             bs.message = "";
             try
             {
-                string sql = string.Format("SELECT Id, Name, Sku, DueDate, CurrentAmount, AmountLocked, (CurrentAmount - AmountLocked) AS QtyAvailable  FROM [jojosInventory].[dbo].[RawMaterial] WHERE IsDelete = 0");
-                if (!String.IsNullOrEmpty(category)) { sql = sql + " AND Name like '%" + category + "%'"; }
-                if (!(Duedate == null)) { sql = sql + " AND Duedate = '" + Duedate.Value + "'"; }
-                if (!String.IsNullOrEmpty(SKU)) { sql = sql + " AND Sku like '%" + SKU + "%'"; }
+                // Parametrizado: la web filtra en servidor con lo que teclea el usuario.
+                // El filtro por fecha además se comparaba contra DueDate completo, que es
+                // datetime2, así que un material con hora distinta de medianoche no aparecía.
+                string sql = "SELECT Id, Name, Sku, DueDate, CurrentAmount, AmountLocked, (CurrentAmount - AmountLocked) AS QtyAvailable  FROM [jojosInventory].[dbo].[RawMaterial] WHERE IsDelete = 0";
+                if (!String.IsNullOrEmpty(category)) { sql += " AND Name LIKE @category"; }
+                if (Duedate != null) { sql += " AND CAST(DueDate AS DATE) = @dueDate"; }
+                if (!String.IsNullOrEmpty(SKU)) { sql += " AND Sku LIKE @sku"; }
+                sql += " ORDER BY Name, Sku";
 
                 SqlCommand cmd = NewCommand(sql);
+                if (!String.IsNullOrEmpty(category)) { cmd.Parameters.AddWithValue("@category", "%" + category + "%"); }
+                if (Duedate != null) { cmd.Parameters.AddWithValue("@dueDate", Duedate.Value.ToString("yyyy-MM-dd")); }
+                if (!String.IsNullOrEmpty(SKU)) { cmd.Parameters.AddWithValue("@sku", "%" + SKU + "%"); }
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();

@@ -1,0 +1,75 @@
+@* Registro de merma. Replica el flujo de LostBaseMaterial / LostPrintedModal del escritorio,
+   incluyendo el aviso cuando la merma supera la existencia: se avisa pero no se bloquea,
+   que fue la decisión tomada al arreglar el stock negativo. *@
+
+<MudDialog>
+    <DialogContent>
+        @if (error != null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mb-3">@error</MudAlert>
+        }
+
+        <MudText Typo="Typo.body2" Class="mb-1">@ItemName</MudText>
+        <MudText Typo="Typo.caption" Class="mb-3">Existencia actual: @OnHand</MudText>
+
+        <MudNumericField @bind-Value="cantidad" Label="Cantidad perdida" Min="1" Immediate="true"
+                         HideSpinButtons="true" Class="mb-3" />
+
+        @if (cantidad > OnHand)
+        {
+            <MudAlert Severity="Severity.Warning" Class="mb-3">
+                La merma (@cantidad) supera la existencia (@OnHand).
+                La existencia quedará en @(OnHand - cantidad).
+            </MudAlert>
+        }
+
+        <MudDatePicker @bind-Date="fecha" Label="Fecha" DateFormat="dd/MM/yyyy" Class="mb-3" />
+        <MudTextField @bind-Value="comentarios" Label="Comentarios" Lines="2" Immediate="true" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="@(() => Dialog.Cancel())">Cancelar</MudButton>
+        <MudButton Color="Color.Error" Variant="Variant.Filled" Disabled="@(cantidad <= 0)" OnClick="Guardar">
+            Registrar merma
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+
+    [Parameter, EditorRequired] public string ItemName { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public double OnHand { get; set; }
+
+    /// <summary>Descuenta la existencia. Debe ser un delta relativo, no una escritura absoluta.</summary>
+    [Parameter, EditorRequired] public Func<int, Base> Decrease { get; set; } = default!;
+
+    /// <summary>Registra la merma en la tabla de auditoría.</summary>
+    [Parameter, EditorRequired] public Func<int, DateOnly, string, Base> Record { get; set; } = default!;
+
+    private int cantidad = 1;
+    private DateTime? fecha = DateTime.Today;
+    private string comentarios = string.Empty;
+    private string? error;
+
+    private void Guardar()
+    {
+        error = null;
+
+        Base descuento = Decrease(cantidad);
+        if (descuento.error) { error = descuento.message; return; }
+
+        Base registro = Record(cantidad, DateOnly.FromDateTime(fecha ?? DateTime.Today), comentarios);
+        if (registro.error)
+        {
+            // La existencia ya se descontó: revertirla para no dejar las dos tablas
+            // desalineadas. Mismo criterio que en el escritorio.
+            Base deshacer = Decrease(-cantidad);
+            error = registro.message + (deshacer.error
+                ? " | AVISO: la existencia ya se redujo y no se pudo restaurar. Ajústela a mano."
+                : " | El descuento se revirtió.");
+            return;
+        }
+
+        Dialog.Close(DialogResult.Ok(true));
+    }
+}
