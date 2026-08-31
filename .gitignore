@@ -52,3 +52,9 @@ app.publish/
 # Backup files
 *- Backup*
 *.bak
+
+# Self-contained publish output
+publish-selfcontained/
+
+# Windows 'nul' device artifact from stray redirects
+nul
