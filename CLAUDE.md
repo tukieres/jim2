@@ -1,4 +1,4 @@
-# CLAUDE.md
+﻿# CLAUDE.md
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
@@ -29,6 +29,7 @@ The database is small: the largest table is ~11k rows and there are 6 active use
 |---|---|---|
 | `JoJosInventory.Core` | net8.0 | Data + business layer. **No UI dependencies** — keep it that way |
 | `JoJosInventory` | net8.0-windows | The WinForms desktop app |
+| `JoJosInventory.Web` | net8.0 | Blazor Server app (MudBlazor), all ten modules ported |
 | `tools/VerifyInventory` | net8.0 | Test harness for the inventory arithmetic (see below) |
 
 Anything that needs `System.Windows.Forms` belongs in the desktop project, not in Core.
@@ -103,6 +104,31 @@ forgetting to is an easy way to double-count or to "find" duplicates that are ju
 
 `scripts/` holds the database migrations and repair scripts; read `scripts/README.md` first,
 the execution order matters.
+
+## Web app
+
+```bash
+dotnet run --project JoJosInventory.Web       # http://localhost:5208
+```
+
+Blazor Server with a global interactive render mode. Login and logout are **minimal-API
+endpoints**, not Blazor pages (`Endpoints/AuthEndpoints.cs`): writing the auth cookie needs a
+live `HttpContext`, which only exists under static rendering, but the layout needs
+interactivity for MudBlazor's dialog and snackbar providers.
+
+Services are registered in `Program.cs`: `DbSingleton` and the `Bc*` **scoped** (one connection
+per request), `LookUp` **singleton**. Never use `.Instance` from web code.
+
+Every page carries `[Authorize(Policy = <acl code>)]`, and a fallback policy means a page
+without one still requires sign-in. The menu is built from the claims; it is not the control.
+
+The connection string comes from `ConnectionStrings:JoJosInventory`. If it is empty the app
+falls back to the desktop's fetch-and-decrypt, logs a warning, and should not be left that way
+on a server — that path uses a cleartext HTTP endpoint and an AES key compiled into the binary.
+
+**Automating MudBlazor in a browser is unreliable**: its checkboxes hide the real `<input>`, and
+select popovers render outside the accessibility tree. Coordinate clicks miss them. Drive them
+with `element.click()` from JavaScript, or cover the behaviour in the harness instead.
 
 ## Testing
 
