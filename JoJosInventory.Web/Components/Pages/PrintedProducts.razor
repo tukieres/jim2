@@ -1,11 +1,132 @@
 @page "/printed-products"
 @attribute [Authorize(Policy = Acl.PrintedProducts)]
-
-@* La policy es lo que protege la sección. En el escritorio el control de acceso era solo
-   ocultar el botón del menú, y los datos se cargaban antes de comprobarlo. *@
+@inject BcPrinted Printed
+@inject IDialogService Dialogs
+@inject NavigationManager Nav
+@inject AuthenticationStateProvider AuthState
 
 <PageTitle>Printed Products — JoJos Inventory</PageTitle>
 
 <MudText Typo="Typo.h5" Class="mb-4">Printed Products</MudText>
 
-<MudAlert Severity="Severity.Info">Pendiente de portar.</MudAlert>
+<MudPaper Class="pa-3 mb-4" Elevation="0" Outlined="true">
+    <MudGrid Spacing="2">
+        <MudItem xs="12" sm="3">
+            <MudTextField @bind-Value="fCategoria" Label="Categoría" Immediate="true" />
+        </MudItem>
+        <MudItem xs="12" sm="2">
+            <MudTextField @bind-Value="fSku" Label="SKU" Immediate="true" />
+        </MudItem>
+        <MudItem xs="12" sm="2">
+            <MudTextField @bind-Value="fCiudad" Label="Ciudad" Immediate="true" />
+        </MudItem>
+        <MudItem xs="12" sm="2">
+            <MudTextField @bind-Value="fDescripcion" Label="Descripción" Immediate="true" />
+        </MudItem>
+        <MudItem xs="12" sm="3" Class="d-flex align-center gap-2 flex-wrap">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Search" OnClick="Buscar">Buscar</MudButton>
+            <MudButton Variant="Variant.Outlined" OnClick="Limpiar">Limpiar</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Success"
+                       StartIcon="@Icons.Material.Filled.Add" Href="/printed-products/new">Nuevo</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Error" Disabled="@(seleccion.Count == 0)"
+                       StartIcon="@Icons.Material.Filled.Delete" OnClick="Borrar">
+                Borrar (@seleccion.Count)
+            </MudButton>
+        </MudItem>
+    </MudGrid>
+</MudPaper>
+
+@if (error != null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@error</MudAlert>
+}
+
+<DataTableGrid Table="@tabla" Loading="@cargando" Columns="@columnas"
+               Selectable="true" @bind-SelectedRows="seleccion"
+               EmptyText="No hay productos que coincidan.">
+    <RowActions Context="row">
+        <MudTooltip Text="Editar">
+            <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small"
+                           Href="@($"/printed-products/{row["Id"]}")" />
+        </MudTooltip>
+        <MudTooltip Text="Registrar merma">
+            <MudIconButton Icon="@Icons.Material.Filled.ReportProblem" Size="Size.Small" Color="Color.Warning"
+                           OnClick="@(() => RegistrarMerma(row))" />
+        </MudTooltip>
+    </RowActions>
+</DataTableGrid>
+
+@code {
+    private string fCategoria = string.Empty, fSku = string.Empty, fCiudad = string.Empty, fDescripcion = string.Empty;
+    private DataTable? tabla;
+    private HashSet<DataRow> seleccion = new();
+    private bool cargando;
+    private string? error;
+    private string userId = "0";
+
+    private readonly List<DataTableGrid.Column> columnas = new()
+    {
+        new("Name", "Categoría"),
+        new("Sku", "SKU"),
+        new("City", "Ciudad"),
+        new("StockQuantity", "Existencia", Numeric: true),
+        new("FullDescription", "Descripción"),
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        var estado = await AuthState.GetAuthenticationStateAsync();
+        userId = estado.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "0";
+        Buscar();
+    }
+
+    private void Buscar()
+    {
+        cargando = true;
+        error = null;
+        try
+        {
+            Base bs = Printed.PrintedProductsSearch(fCategoria.Trim(), fCiudad.Trim(), fSku.Trim(), fDescripcion.Trim());
+            if (bs.error) { error = bs.message; tabla = null; }
+            else { tabla = bs.objet as DataTable; }
+            seleccion = new HashSet<DataRow>();
+        }
+        finally { cargando = false; }
+    }
+
+    private void Limpiar()
+    {
+        fCategoria = fSku = fCiudad = fDescripcion = string.Empty;
+        Buscar();
+    }
+
+    private async Task RegistrarMerma(DataRow row)
+    {
+        int id = Convert.ToInt32(row["Id"]);
+        double onHand = row["StockQuantity"] == DBNull.Value ? 0 : Convert.ToDouble(row["StockQuantity"]);
+        string nombre = $"{row["Name"]} — {row["Sku"]} ({row["City"]})";
+
+        var parametros = new DialogParameters<DamageDialog>
+        {
+            { x => x.ItemName, nombre },
+            { x => x.OnHand, onHand },
+            { x => x.Decrease, new Func<int, Base>(cant =>
+                Printed.PrintedProductsIncreaseOrdecrease(id, Math.Abs(cant).ToString(), cant >= 0 ? "-" : "+")) },
+            { x => x.Record, new Func<int, DateOnly, string, Base>((cant, fecha, coment) =>
+                Printed.LostPrintedProductsAdd(id.ToString(), cant.ToString(), userId, fecha, coment)) },
+        };
+
+        var dlg = await Dialogs.ShowAsync<DamageDialog>("Registrar merma", parametros);
+        if (await dlg.Result is { Canceled: false }) { Buscar(); }
+    }
+
+    private async Task Borrar()
+    {
+        if (!await Dialogs.ConfirmAsync("Confirmar", $"¿Borrar {seleccion.Count} producto(s)?", "Borrar")) { return; }
+
+        Base bs = Printed.PrintedProductsDelete(DataTableGrid.IdList(seleccion));
+        if (bs.error) { error = bs.message; return; }
+        Buscar();
+    }
+}

@@ -1520,13 +1520,19 @@ ORDER BY StatusId DESC
             bs.message = "";
             try
             {
-                string sql = string.Format("SELECT [Id],[Name],[Sku],[City],[StockQuantity],[FullDescription] FROM [jojosInventory].[dbo].[Product] WHERE IsDeleted = 0");
-                if (!String.IsNullOrEmpty(category)) { sql = sql + " AND Name like '%" + category + "%'"; }
-                if (!String.IsNullOrEmpty(SKU)) { sql = sql + " AND Sku like '%" + SKU + "%'"; }
-                if (!String.IsNullOrEmpty(city)) { sql = sql + " AND City like '%" + city + "%'"; }
-                if (!String.IsNullOrEmpty(description)) { sql = sql + " AND FullDescription like '%" + description + "%'"; }
+                // Parametrizado: la web filtra en servidor con lo que teclea el usuario.
+                string sql = "SELECT [Id],[Name],[Sku],[City],[StockQuantity],[FullDescription] FROM [jojosInventory].[dbo].[Product] WHERE IsDeleted = 0";
+                if (!String.IsNullOrEmpty(category)) { sql += " AND Name LIKE @category"; }
+                if (!String.IsNullOrEmpty(SKU)) { sql += " AND Sku LIKE @sku"; }
+                if (!String.IsNullOrEmpty(city)) { sql += " AND City LIKE @city"; }
+                if (!String.IsNullOrEmpty(description)) { sql += " AND FullDescription LIKE @description"; }
+                sql += " ORDER BY Name, Sku, City";
 
                 SqlCommand cmd = NewCommand(sql);
+                if (!String.IsNullOrEmpty(category)) { cmd.Parameters.AddWithValue("@category", "%" + category + "%"); }
+                if (!String.IsNullOrEmpty(SKU)) { cmd.Parameters.AddWithValue("@sku", "%" + SKU + "%"); }
+                if (!String.IsNullOrEmpty(city)) { cmd.Parameters.AddWithValue("@city", "%" + city + "%"); }
+                if (!String.IsNullOrEmpty(description)) { cmd.Parameters.AddWithValue("@description", "%" + description + "%"); }
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();

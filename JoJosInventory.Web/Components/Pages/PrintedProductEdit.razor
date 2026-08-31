@@ -1,0 +1,202 @@
+@page "/printed-products/new"
+@page "/printed-products/{Id:int}"
+@attribute [Authorize(Policy = Acl.PrintedProducts)]
+@inject BcPrinted Printed
+@inject LookUp Lookup
+@inject NavigationManager Nav
+@inject ISnackbar Snackbar
+
+<PageTitle>@(EsNuevo ? "Nuevo producto" : "Editar producto") — JoJos Inventory</PageTitle>
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-4">
+    <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Href="/printed-products" />
+    <MudText Typo="Typo.h5">@(EsNuevo ? "Nuevo producto impreso" : "Editar producto impreso")</MudText>
+</MudStack>
+
+@if (error != null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@error</MudAlert>
+}
+
+<MudPaper Class="pa-4 mb-4" Elevation="0" Outlined="true">
+    <MudGrid Spacing="3">
+        <MudItem xs="12" sm="4"><MudTextField @bind-Value="name" Label="Categoría" Immediate="true" /></MudItem>
+        <MudItem xs="12" sm="4"><MudTextField @bind-Value="sku" Label="SKU" Immediate="true" /></MudItem>
+        <MudItem xs="12" sm="4">
+            <MudSelect @bind-Value="city" Label="Ciudad" Dense="true">
+                @foreach (string c in Lookup.City ?? new List<string>())
+                {
+                    <MudSelectItem Value="@c">@c</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="4">
+            <MudNumericField @bind-Value="qty" Label="Existencia" HideSpinButtons="true" Immediate="true" />
+        </MudItem>
+        <MudItem xs="12" sm="8">
+            <MudTextField @bind-Value="fullDescription" Label="Descripción" Immediate="true" />
+        </MudItem>
+    </MudGrid>
+</MudPaper>
+
+@if (!EsNuevo)
+{
+    <MudText Typo="Typo.h6" Class="mb-2">Materiales que lleva</MudText>
+    <MudPaper Class="pa-3 mb-4" Elevation="0" Outlined="true">
+        <MudGrid Spacing="2" Class="mb-2">
+            <MudItem xs="12" sm="6">
+                <MudTextField @bind-Value="filtroMaterial" Label="Filtrar material" Immediate="true" />
+            </MudItem>
+            <MudItem xs="12" sm="6" Class="d-flex align-center">
+                <MudCheckBox @bind-Value="soloRequeridos" Label="Solo los que lleva" />
+            </MudItem>
+        </MudGrid>
+
+        @* Ojo: la receta se arma desde el modelo completo, no desde lo que se ve. En el
+           escritorio el guardado recorría las filas de la grilla y por eso tenía que limpiar
+           el filtro antes: lo que se persistía dependía de lo que estuviera visible. *@
+        <MudTable Items="@MaterialesVisibles" Dense="true" Hover="true" FixedHeader="true"
+                  Height="380px" Breakpoint="Breakpoint.None" RowsPerPage="100">
+            <HeaderContent>
+                <MudTh style="width:1%"></MudTh>
+                <MudTh>Material</MudTh>
+                <MudTh>SKU</MudTh>
+                <MudTh style="text-align:right">Cantidad por unidad</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>
+                    <MudCheckBox T="bool" Value="@(context.Cantidad > 0)"
+                                 ValueChanged="@(v => Alternar(context, v))" Dense="true" />
+                </MudTd>
+                <MudTd>@context.Nombre</MudTd>
+                <MudTd>@context.Sku</MudTd>
+                <MudTd style="text-align:right">
+                    <MudNumericField T="int" Value="@context.Cantidad"
+                                     ValueChanged="@(v => context.Cantidad = v < 0 ? 0 : v)"
+                                     Min="0" HideSpinButtons="true" Margin="Margin.Dense"
+                                     Style="max-width:8rem; margin-left:auto" />
+                </MudTd>
+            </RowTemplate>
+            <PagerContent><MudTablePager PageSizeOptions="new[] { 50, 100, 250 }" /></PagerContent>
+        </MudTable>
+    </MudPaper>
+}
+
+<MudStack Row="true" Spacing="2">
+    <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!Valido || guardando)"
+               StartIcon="@Icons.Material.Filled.Save" OnClick="Guardar">Guardar</MudButton>
+    <MudButton Variant="Variant.Outlined" Href="/printed-products">Cancelar</MudButton>
+</MudStack>
+
+@code {
+    [Parameter] public int? Id { get; set; }
+
+    private bool EsNuevo => Id == null;
+
+    private class Material
+    {
+        public int RawId { get; set; }
+        public string Nombre { get; set; } = string.Empty;
+        public string Sku { get; set; } = string.Empty;
+        public int Cantidad { get; set; }
+    }
+
+    private string name = string.Empty, sku = string.Empty, city = string.Empty;
+    private string shortDescription = string.Empty, fullDescription = string.Empty;
+    private int qty, qtyOriginal;
+    private List<Material> materiales = new();
+    private string filtroMaterial = string.Empty;
+    private bool soloRequeridos;
+    private bool guardando;
+    private string? error;
+
+    private bool Valido => name.Trim().Length > 0 && sku.Trim().Length > 0 && city.Length > 0;
+
+    private IEnumerable<Material> MaterialesVisibles => materiales
+        .Where(m => !soloRequeridos || m.Cantidad > 0)
+        .Where(m => filtroMaterial.Length == 0
+                    || m.Nombre.Contains(filtroMaterial, StringComparison.OrdinalIgnoreCase)
+                    || m.Sku.Contains(filtroMaterial, StringComparison.OrdinalIgnoreCase));
+
+    protected override void OnParametersSet()
+    {
+        if (Id == null) { return; }
+        CargarProducto(Id.Value);
+        CargarMateriales(Id.Value);
+    }
+
+    private void CargarProducto(int id)
+    {
+        Base bs = Printed.PrintedProductsId(id);
+        if (bs.objet is not DataTable dt || dt.Rows.Count == 0) { error = "No se encontró el producto."; return; }
+        DataRow r = dt.Rows[0];
+        name = r["Name"]?.ToString() ?? string.Empty;
+        sku = r["Sku"]?.ToString() ?? string.Empty;
+        shortDescription = r["ShortDescription"]?.ToString() ?? string.Empty;
+        fullDescription = r["FullDescription"]?.ToString() ?? string.Empty;
+        city = r["City"]?.ToString() ?? string.Empty;
+        qty = r["StockQuantity"] == DBNull.Value ? 0 : Convert.ToInt32(r["StockQuantity"]);
+        qtyOriginal = qty;
+    }
+
+    private void CargarMateriales(int id)
+    {
+        Base bs = Printed.PrintedProductsDefinition(id);
+        if (bs.error) { error = bs.message; return; }
+        if (bs.objet is not DataTable dt) { return; }
+
+        materiales = dt.Rows.Cast<DataRow>()
+            .Where(r => r["RawId"] != DBNull.Value)
+            .Select(r => new Material
+            {
+                RawId = Convert.ToInt32(r["RawId"]),
+                Nombre = r["Name"]?.ToString() ?? string.Empty,
+                Sku = r["Sku"]?.ToString() ?? string.Empty,
+                Cantidad = r["Quantity"] == DBNull.Value ? 0 : Convert.ToInt32(r["Quantity"]),
+            })
+            .OrderBy(m => m.Nombre).ThenBy(m => m.Sku)
+            .ToList();
+    }
+
+    private void Alternar(Material m, bool marcado) => m.Cantidad = marcado ? Math.Max(m.Cantidad, 1) : 0;
+
+    private void Guardar()
+    {
+        guardando = true;
+        error = null;
+        try
+        {
+            if (EsNuevo)
+            {
+                Base alta = Printed.PrintedProductsAdd(name.Trim(), sku.Trim(), shortDescription,
+                                                       fullDescription, qty.ToString(), city);
+                if (alta.error) { error = alta.message; return; }
+
+                // PrintedProductsAdd devuelve el id nuevo vía SCOPE_IDENTITY.
+                int nuevoId = alta.objet is DataTable t && t.Rows.Count > 0
+                    ? Convert.ToInt32(t.Rows[0][0]) : 0;
+                Snackbar.Add("Producto creado.", Severity.Success);
+                Nav.NavigateTo(nuevoId > 0 ? $"/printed-products/{nuevoId}" : "/printed-products");
+                return;
+            }
+
+            // La receta se arma desde TODOS los materiales del modelo, no desde los visibles.
+            string lista = string.Join(",", materiales
+                .Where(m => m.Cantidad > 0)
+                .Select(m => $"({Id},{m.RawId},{m.Cantidad})"));
+
+            // updateQty solo si el usuario cambió la existencia: esta pantalla se guarda cada
+            // vez que se toca la receta, y reescribir el stock revertiría las ventas y
+            // manufacturas ocurridas mientras tanto.
+            bool cambioCantidad = qty != qtyOriginal;
+
+            Base bs = Printed.PrintedProductsEdit(Id!.Value, name.Trim(), sku.Trim(), shortDescription,
+                                                  fullDescription, qty.ToString(), city, lista, cambioCantidad);
+            if (bs.error) { error = bs.message; return; }
+
+            qtyOriginal = qty;
+            Snackbar.Add("Producto guardado.", Severity.Success);
+        }
+        finally { guardando = false; }
+    }
+}

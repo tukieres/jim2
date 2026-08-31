@@ -1,4 +1,4 @@
-/* ============================================================================
+﻿/* ============================================================================
    Datos de ejemplo para la base de prueba.
 
    Va aparte de test-schema.sql a propósito: tools/VerifyInventory vacía las tablas
@@ -36,10 +36,10 @@ INSERT INTO dbo.RawMaterial (Name, Sku, CurrentAmount, AmountLocked, DueDate) VA
 
 -- Productos, uno por ciudad como en producción
 INSERT INTO dbo.Product (Name, Sku, ShortDescription, FullDescription, StockQuantity, City) VALUES
-    ('NAIL CLIPPER', 'ZNC-03', 'Cortauñas', 'Cortauñas con imán', 24, 'FORT LAUDERDALE'),
-    ('NAIL CLIPPER', 'ZNC-03', 'Cortauñas', 'Cortauñas con imán', 72, 'HOLLYWOOD'),
-    ('MAGNET SET',   'GBO-01', 'Set de imanes', 'Set de seis imanes', 140, 'MIAMI'),
-    ('MIRROR',       'ZFM-01', 'Espejo', 'Espejo de bolsillo', 88, 'KEY WEST');
+    ('NAIL CLIPPER', 'ZNC-03', N'Cortaunas', N'Cortaunas con iman', 24, 'FORT LAUDERDALE'),
+    ('NAIL CLIPPER', 'ZNC-03', N'Cortaunas', N'Cortaunas con iman', 72, 'HOLLYWOOD'),
+    ('MAGNET SET',   'GBO-01', N'Set de imanes', N'Set de seis imanes', 140, 'MIAMI'),
+    ('MIRROR',       'ZFM-01', 'Espejo', N'Espejo de bolsillo', 88, 'KEY WEST');
 GO
 
 -- Recetas
@@ -61,9 +61,9 @@ INSERT INTO dbo.Customers (Store, email, City) VALUES
 GO
 
 INSERT INTO dbo.[Order] (CustomerId, OrderNumber, ExternalId, [Date], [Status], Comments, IdUser)
-SELECT TOP 1 C.Id, '50465', '14-12942', '2026-08-27', 3, 'Entregado', 1 FROM dbo.Customers C WHERE C.store = 'OCEAN GIFTS';
+SELECT TOP 1 C.Id, '50465', '14-12942', '2026-08-27', 3, N'Entregado', 1 FROM dbo.Customers C WHERE C.store = 'OCEAN GIFTS';
 INSERT INTO dbo.[Order] (CustomerId, OrderNumber, ExternalId, [Date], [Status], Comments, IdUser)
-SELECT TOP 1 C.Id, '50466', '14-12943', '2026-08-28', 1, 'Pendiente', 1 FROM dbo.Customers C WHERE C.store = 'SBJ 18 INC';
+SELECT TOP 1 C.Id, '50466', '14-12943', '2026-08-28', 1, N'Pendiente', 1 FROM dbo.Customers C WHERE C.store = 'SBJ 18 INC';
 GO
 
 INSERT INTO dbo.OrderItems (IdOrder, IdProduct, Quantity, [Status])
@@ -73,14 +73,14 @@ GO
 
 -- Mermas, para las dos pantallas de "Damaged"
 INSERT INTO dbo.LostRawMaterial (IdRawMaterial, Quantity, IdUser, [Date], Comments)
-SELECT RM.Id, 12, 1, DATEADD(day, -5, CAST(GETDATE() AS DATE)), 'Caja mojada'
+SELECT RM.Id, 12, 1, DATEADD(day, -5, CAST(GETDATE() AS DATE)), N'Caja mojada'
 FROM dbo.RawMaterial RM WHERE RM.Sku = 'CGN-03';
 INSERT INTO dbo.LostRawMaterial (IdRawMaterial, Quantity, IdUser, [Date], Comments)
-SELECT RM.Id, 3, 1, DATEADD(day, -12, CAST(GETDATE() AS DATE)), 'Rotas en transporte'
+SELECT RM.Id, 3, 1, DATEADD(day, -12, CAST(GETDATE() AS DATE)), N'Rotas en transporte'
 FROM dbo.RawMaterial RM WHERE RM.Sku = 'GBO-01';
 
 INSERT INTO dbo.LostProducts (IdProduct, Quantity, IdUser, [Date], Comments)
-SELECT TOP 1 P.Id, 4, 1, DATEADD(day, -3, CAST(GETDATE() AS DATE)), 'Impresión defectuosa'
+SELECT TOP 1 P.Id, 4, 1, DATEADD(day, -3, CAST(GETDATE() AS DATE)), N'Impresion defectuosa'
 FROM dbo.Product P WHERE P.Sku = 'ZNC-03';
 GO
 
