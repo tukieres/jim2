@@ -1,0 +1,248 @@
+using System.Data;
+using System.Data.SqlClient;
+using JoJosInventory.Classes;
+using JoJosInventory.Data;
+
+// Ejercita los métodos reales de DbSingleton/Bc contra una base LocalDB de prueba.
+// No reimplementa la lógica: llama exactamente lo que llaman los modales de la UI.
+
+const string Conn = @"Server=(localdb)\MSSQLLocalDB;Database=jojosInventory;Integrated Security=true;TrustServerCertificate=true;";
+
+var db = DbSingleton.Instance;
+db.CreateConnection(Conn);
+
+var morder = BcManufactureOrder.Instance;
+var raw = BcRaw.Instance;
+var printed = BcPrinted.Instance;
+
+int pass = 0, fail = 0;
+
+void Check(string name, bool ok, string detail = "")
+{
+    if (ok) { pass++; Console.WriteLine($"  PASS  {name}"); }
+    else { fail++; Console.WriteLine($"  FAIL  {name}   {detail}"); }
+}
+
+void Section(string s) => Console.WriteLine($"\n=== {s} ===");
+
+// ---------------------------------------------------------------- utilidades
+
+int Scalar(string sql)
+{
+    using var c = new SqlCommand(sql, new SqlConnection(Conn));
+    c.Connection.Open();
+    var o = c.ExecuteScalar();
+    c.Connection.Close();
+    return o == null || o == DBNull.Value ? 0 : Convert.ToInt32(o);
+}
+
+void Exec(string sql)
+{
+    using var c = new SqlCommand(sql, new SqlConnection(Conn));
+    c.Connection.Open();
+    c.ExecuteNonQuery();
+    c.Connection.Close();
+}
+
+int Locked(int rawId) => Scalar($"SELECT AmountLocked FROM RawMaterial WHERE Id={rawId}");
+int OnHand(int rawId) => Scalar($"SELECT CurrentAmount FROM RawMaterial WHERE Id={rawId}");
+int Stock(int prodId) => Scalar($"SELECT StockQuantity FROM Product WHERE Id={prodId}");
+int Snap(int mo, int rawId) => Scalar($"SELECT ISNULL(SUM(QtyReserved),0) FROM ManufacturingOrderMaterial WHERE IdManufacturingOrder={mo} AND IdRawMaterial={rawId}");
+
+void Reset()
+{
+    Exec(@"DELETE FROM ManufacturingOrderMaterial;
+           DELETE FROM Order_ManufacturingOrder_Mapping;
+           DELETE FROM ManufacturingOrder;
+           DELETE FROM OrderItems;
+           DELETE FROM [Order];
+           DELETE FROM ProductDefinition;
+           DELETE FROM LostRawMaterial;
+           DELETE FROM LostProducts;
+           DELETE FROM Product;
+           DELETE FROM RawMaterial;
+           DBCC CHECKIDENT('ManufacturingOrder', RESEED, 0) WITH NO_INFOMSGS;
+           DBCC CHECKIDENT('Product', RESEED, 0) WITH NO_INFOMSGS;
+           DBCC CHECKIDENT('RawMaterial', RESEED, 0) WITH NO_INFOMSGS;
+           DBCC CHECKIDENT('[Order]', RESEED, 0) WITH NO_INFOMSGS;
+           DBCC CHECKIDENT('OrderItems', RESEED, 0) WITH NO_INFOMSGS;");
+}
+
+// Producto con receta de 2 materiales: A x2, B x3. Devuelve (productId, rawA, rawB).
+(int prod, int a, int b) SeedProduct(int stockA = 1000, int stockB = 1000)
+{
+    Exec($@"INSERT INTO RawMaterial (Name,Sku,CurrentAmount,AmountLocked) VALUES ('MAT A','A-01',{stockA},0);
+            INSERT INTO RawMaterial (Name,Sku,CurrentAmount,AmountLocked) VALUES ('MAT B','B-01',{stockB},0);
+            INSERT INTO Product (Name,Sku,StockQuantity,City) VALUES ('PROD','P-01',0,'Test City');");
+    int a = Scalar("SELECT Id FROM RawMaterial WHERE Sku='A-01'");
+    int b = Scalar("SELECT Id FROM RawMaterial WHERE Sku='B-01'");
+    int p = Scalar("SELECT Id FROM Product WHERE Sku='P-01'");
+    Exec($@"INSERT INTO ProductDefinition VALUES ({p},{a},2);
+            INSERT INTO ProductDefinition VALUES ({p},{b},3);");
+    return (p, a, b);
+}
+
+// Replica lo que hace el modal de creación: crea la orden y reserva por material.
+int CreateOrder(int prod, int qty, int a, int b, int qa = 2, int qb = 3)
+{
+    var bs = morder.ManufactureOrderCreate("1", prod.ToString(), "2026-08-31", "2", qty.ToString());
+    if (bs.error) throw new Exception("create: " + bs.message);
+    int mo = Convert.ToInt32(((DataTable)bs.objet).Rows[0][0]);
+    var r1 = morder.ManufactureOrder_RawMaterialReserve(mo.ToString(), a.ToString(), (qty * qa).ToString());
+    var r2 = morder.ManufactureOrder_RawMaterialReserve(mo.ToString(), b.ToString(), (qty * qb).ToString());
+    if (r1.error || r2.error) throw new Exception("reserve: " + r1.message + r2.message);
+    return mo;
+}
+
+Console.WriteLine("Verificación de inventario contra LocalDB\n" + new string('-', 60));
+
+// =========================================================== 1. reservar
+Section("1. Crear orden reserva la cantidad correcta por material");
+Reset();
+{
+    var (p, a, b) = SeedProduct();
+    int mo = CreateOrder(p, 10, a, b);
+    Check("AmountLocked A = 10x2 = 20", Locked(a) == 20, $"fue {Locked(a)}");
+    Check("AmountLocked B = 10x3 = 30", Locked(b) == 30, $"fue {Locked(b)}");
+    Check("snapshot A = 20", Snap(mo, a) == 20, $"fue {Snap(mo, a)}");
+    Check("snapshot B = 30", Snap(mo, b) == 30, $"fue {Snap(mo, b)}");
+}
+
+// =========================================================== 2. editar cantidad
+Section("2. Editar la cantidad ajusta el delta");
+Reset();
+{
+    var (p, a, b) = SeedProduct();
+    int mo = CreateOrder(p, 10, a, b);
+    // el modal persiste el status y luego ajusta cada material con la cantidad nueva
+    morder.ManufactureOrderUpdate("1", "2026-08-31", null, "2", "25", mo.ToString());
+    morder.ManufactureOrder_RawMaterialUpdate(mo.ToString(), a.ToString(), (25 * 2).ToString(), "2");
+    morder.ManufactureOrder_RawMaterialUpdate(mo.ToString(), b.ToString(), (25 * 3).ToString(), "2");
+    Check("AmountLocked A = 25x2 = 50", Locked(a) == 50, $"fue {Locked(a)}");
+    Check("AmountLocked B = 25x3 = 75", Locked(b) == 75, $"fue {Locked(b)}");
+    Check("snapshot A actualizado a 50", Snap(mo, a) == 50, $"fue {Snap(mo, a)}");
+}
+
+// =========================================================== 3. finalizar
+Section("3. Finalizar consume stock y suelta la reserva");
+Reset();
+{
+    var (p, a, b) = SeedProduct();
+    int mo = CreateOrder(p, 10, a, b);
+    morder.ManufactureOrder_RawMaterialUpdate(mo.ToString(), a.ToString(), "20", "4");
+    morder.ManufactureOrder_RawMaterialUpdate(mo.ToString(), b.ToString(), "30", "4");
+    printed.PrintedProductsIncreaseOrdecrease(p, "10", "+");
+    Check("CurrentAmount A = 1000-20 = 980", OnHand(a) == 980, $"fue {OnHand(a)}");
+    Check("AmountLocked A vuelve a 0", Locked(a) == 0, $"fue {Locked(a)}");
+    Check("AmountLocked B vuelve a 0", Locked(b) == 0, $"fue {Locked(b)}");
+    Check("StockQuantity producto = 10", Stock(p) == 10, $"fue {Stock(p)}");
+    Check("snapshot borrado", Snap(mo, a) == 0 && Snap(mo, b) == 0);
+}
+
+// =========================================================== 4. cancelar
+Section("4. Cancelar suelta la reserva sin consumir");
+Reset();
+{
+    var (p, a, b) = SeedProduct();
+    int mo = CreateOrder(p, 10, a, b);
+    morder.ManufactureOrder_RawMaterialUpdate(mo.ToString(), a.ToString(), "20", "6");
+    morder.ManufactureOrder_RawMaterialUpdate(mo.ToString(), b.ToString(), "30", "6");
+    Check("AmountLocked A = 0", Locked(a) == 0, $"fue {Locked(a)}");
+    Check("CurrentAmount A intacto = 1000", OnHand(a) == 1000, $"fue {OnHand(a)}");
+}
+
+// ============================================ 5. REGRESIÓN del bug original
+Section("5. REGRESIÓN: borrar orden libera por material, no la suma de todos");
+Reset();
+{
+    var (p, a, b) = SeedProduct();
+    int mo = CreateOrder(p, 10, a, b);   // A=20, B=30
+    var del = morder.ManufactureOrdersDelete2($"({mo})");
+    Check("borrado sin error", !del.error, del.message);
+    // El bug original restaba SUM(20+30)=50 a CADA material -> A=-30, B=-20
+    Check("AmountLocked A = 0 (no -30)", Locked(a) == 0, $"fue {Locked(a)}");
+    Check("AmountLocked B = 0 (no -20)", Locked(b) == 0, $"fue {Locked(b)}");
+    Check("ningún material en negativo", Scalar("SELECT COUNT(*) FROM RawMaterial WHERE AmountLocked < 0") == 0);
+}
+
+// ============================================ 6. T4: receta cambiada
+Section("6. T4: cambiar la receta entre crear y cerrar no descuadra");
+Reset();
+{
+    var (p, a, b) = SeedProduct();
+    int mo = CreateOrder(p, 10, a, b);   // reserva A=20, B=30 con la receta vieja
+    // el usuario edita la receta: A pasa de x2 a x5, y B se elimina del producto
+    Exec($"DELETE FROM ProductDefinition WHERE IdProduct={p}; INSERT INTO ProductDefinition VALUES ({p},{a},5);");
+    // ahora se cancela la orden. Solo queda la fila de A en el grid, pero el
+    // snapshot sabe que también hay 30 reservados de B.
+    morder.ManufactureOrder_RawMaterialUpdate(mo.ToString(), a.ToString(), "50", "6");
+    Check("A liberado por lo reservado (20), no por la receta nueva", Locked(a) == 0, $"fue {Locked(a)}");
+    // B ya no está en la receta: su reserva quedaría colgada. El borrado la limpia.
+    Check("B sigue reservado (fuga detectable)", Locked(b) == 30, $"fue {Locked(b)}");
+    var del = morder.ManufactureOrdersDelete2($"({mo})");
+    Check("borrar la orden libera también el material que salió de la receta", Locked(b) == 0, $"fue {Locked(b)}");
+    Check("sin negativos", Scalar("SELECT COUNT(*) FROM RawMaterial WHERE AmountLocked < 0") == 0);
+}
+
+// ============================================ 7. T0-1 items completados
+Section("7. T0-1: borrar una orden no revierte items ya completados");
+Reset();
+{
+    var (p, a, b) = SeedProduct();
+    Exec($@"INSERT INTO [Order] (CustomerId,OrderNumber,[Date],[Status],IdUser) VALUES (1,'ORD-1','2026-08-31',1,1);");
+    int ord = Scalar("SELECT Id FROM [Order] WHERE OrderNumber='ORD-1'");
+    Exec($"INSERT INTO OrderItems (IdOrder,IdProduct,Quantity,[Status]) VALUES ({ord},{p},5,3);"); // completado
+    int mo = CreateOrder(p, 10, a, b);
+    Exec($"INSERT INTO Order_ManufacturingOrder_Mapping VALUES ({ord},{mo},{p});");
+    morder.ManufactureOrdersDelete2($"({mo})");
+    int st = Scalar($"SELECT [Status] FROM OrderItems WHERE IdOrder={ord} AND IdProduct={p}");
+    Check("el item completado sigue en status 3 (no vuelve a 1)", st == 3, $"fue {st}");
+}
+
+// ============================================ 8. merma relativa
+Section("8. Merma de materia prima descuenta en relativo");
+Reset();
+{
+    var (p, a, b) = SeedProduct();
+    // simula que otro usuario consumió stock despues de abrir el formulario
+    int antes = OnHand(a);
+    Exec($"UPDATE RawMaterial SET CurrentAmount = CurrentAmount - 100 WHERE Id={a}");
+    var r = raw.BaseMaterialIncreaseOrdecrease(a, "10", "-");
+    Check("merma aplicada sin error", !r.error, r.message);
+    Check("stock = 1000-100-10 = 890 (no pisa el cambio concurrente)", OnHand(a) == 890, $"fue {OnHand(a)}");
+    // el bug viejo escribia (valorLeidoAlAbrir - merma) = 990, perdiendo los 100
+    Check("no quedó en 990", OnHand(a) != 990);
+}
+
+// ============================================ 9. unidad de trabajo
+Section("9. Unidad de trabajo: rollback deshace toda la secuencia");
+Reset();
+{
+    var (p, a, b) = SeedProduct();
+    int lockedAntes = Locked(a);
+    var w = morder.BeginWork();
+    Check("BeginWork sin error", !w.error, w.message);
+    var bs = morder.ManufactureOrderCreate("1", p.ToString(), "2026-08-31", "2", "10");
+    int mo = Convert.ToInt32(((DataTable)bs.objet).Rows[0][0]);
+    morder.ManufactureOrder_RawMaterialReserve(mo.ToString(), a.ToString(), "20");
+    morder.RollbackWork();
+    Check("la orden no quedó creada", Scalar($"SELECT COUNT(*) FROM ManufacturingOrder WHERE Id={mo}") == 0);
+    Check("AmountLocked sin cambios tras rollback", Locked(a) == lockedAntes, $"fue {Locked(a)}");
+    Check("snapshot sin filas", Scalar("SELECT COUNT(*) FROM ManufacturingOrderMaterial") == 0);
+}
+
+// ============================================ 10. status no soportado
+Section("10. Status no soportado se rechaza explícitamente");
+Reset();
+{
+    var (p, a, b) = SeedProduct();
+    int mo = CreateOrder(p, 10, a, b);
+    var r = morder.ManufactureOrder_RawMaterialUpdate(mo.ToString(), a.ToString(), "20", "5");
+    Check("devuelve error", r.error, "no devolvió error");
+    Check("mensaje explica el status", r.message.Contains("Unsupported"), r.message);
+    Check("AmountLocked intacto en 20", Locked(a) == 20, $"fue {Locked(a)}");
+}
+
+Console.WriteLine("\n" + new string('-', 60));
+Console.WriteLine($"PASS: {pass}   FAIL: {fail}");
+return fail == 0 ? 0 : 1;
