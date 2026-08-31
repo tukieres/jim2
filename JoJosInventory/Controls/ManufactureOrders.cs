@@ -328,7 +328,7 @@ namespace JoJosInventory.Controls
 
         private void txtLastRecords_KeyPress(object sender, KeyPressEventArgs e)
         {
-            e.Handled = UtilityClass.Quantity_KeyPress(e);
+            e.Handled = UiUtility.Quantity_KeyPress(e);
         }
 
         private void txtLastRecords_TextChanged(object sender, EventArgs e)

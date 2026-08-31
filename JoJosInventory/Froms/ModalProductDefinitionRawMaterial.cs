@@ -31,7 +31,7 @@ namespace JoJosInventory.Froms
 
         private void txtQty_KeyPress(object sender, KeyPressEventArgs e)
         {
-            e.Handled = UtilityClass.Quantity_KeyPress(e);
+            e.Handled = UiUtility.Quantity_KeyPress(e);
         }
 
         private void btnSave_Click(object sender, EventArgs e)

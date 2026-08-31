@@ -2,7 +2,11 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net6.0-windows</TargetFramework>
+    <!--
+      net6.0 está fuera de soporte, y un proyecto net6 no puede referenciar la librería
+      JoJosInventory.Core (net8.0) que ahora comparte con la web.
+    -->
+    <TargetFramework>net8.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -23,8 +27,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="System.Data.SqlClient" Version="4.8.6" />
-    <PackageReference Include="System.Runtime.Extensions" Version="4.3.1" />
+    <!-- La capa de datos y de negocio vive en Core, compartida con la app web. -->
+    <ProjectReference Include="..\JoJosInventory.Core\JoJosInventory.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>

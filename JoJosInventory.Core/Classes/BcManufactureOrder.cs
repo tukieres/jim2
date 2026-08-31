@@ -1,6 +1,4 @@
-﻿using JoJosInventory.Controls;
-using JoJosInventory.Data;
-using System.Windows.Forms.Design.Behavior;
+﻿using JoJosInventory.Data;
 
 namespace JoJosInventory.Classes
 {

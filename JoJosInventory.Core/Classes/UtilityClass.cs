@@ -10,14 +10,10 @@ namespace JoJosInventory.Classes
 {
     public static class UtilityClass
     {
-        public static bool Quantity_KeyPress(KeyPressEventArgs e)
-        {
-            if (!char.IsDigit(e.KeyChar) && !char.IsControl(e.KeyChar))
-            {
-                return true;
-            }
-            return false;
-        }
+        // Quantity_KeyPress vivía aquí, pero depende de KeyPressEventArgs (WinForms) y era lo
+        // único que impedía compartir esta clase con la web. Está en
+        // JoJosInventory/Classes/UiUtility.cs, dentro del proyecto de escritorio.
+
         public static string CreateMD5(string input)
         {
             using (MD5 md5 = MD5.Create())

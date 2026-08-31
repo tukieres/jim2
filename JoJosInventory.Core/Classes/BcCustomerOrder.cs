@@ -1,6 +1,4 @@
 ﻿using JoJosInventory.Data;
-using System.Drawing;
-using System.Windows.Forms.Design.Behavior;
 
 namespace JoJosInventory.Classes
 {

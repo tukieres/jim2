@@ -2,8 +2,11 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFramework>net6.0-windows</TargetFramework>
-    <UseWindowsForms>true</UseWindowsForms>
+    <!--
+      Referencia Core y no el proyecto de escritorio: solo ejercita la capa de datos, así que
+      no necesita WinForms ni arrastrar el TFM -windows.
+    -->
+    <TargetFramework>net8.0</TargetFramework>
     <Nullable>disable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>VerifyInventory</AssemblyName>
@@ -11,7 +14,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\JoJosInventory\JoJosInventory.csproj" />
+    <ProjectReference Include="..\..\JoJosInventory.Core\JoJosInventory.Core.csproj" />
   </ItemGroup>
 
 </Project>

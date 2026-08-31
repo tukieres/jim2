@@ -342,7 +342,7 @@ namespace JoJosInventory.Froms
 
         private void txtQuantity_KeyPress(object sender, KeyPressEventArgs e)
         {
-            e.Handled = UtilityClass.Quantity_KeyPress(e);
+            e.Handled = UiUtility.Quantity_KeyPress(e);
         }
 
         private void Formatdgv2()
