@@ -489,12 +489,16 @@ WHERE ManufacturingOrder.Id = {0}", ManufactureOrderId);
                 // Actualiza la cantidad de materia prima en RawMaterial
                 // Solo restar AmountLocked para órdenes en status 2 (Recibida) o 3 (En Proceso),
                 // ya que las órdenes Finalizadas (4) o Canceladas (6) ya decrementaron AmountLocked al cambiar de status.
-                string updateRawMaterialSql = @"UPDATE [jojosInventory].[dbo].[RawMaterial]
-                                SET AmountLocked = AmountLocked - ISNULL((SELECT SUM(M.Quantity * PD.Quantity)
+                // El subquery debe correlacionarse con la fila que se actualiza (PD.IdRawMaterial = RM.Id);
+                // sin eso se le resta a cada material la suma de TODOS los materiales del producto.
+                string updateRawMaterialSql = @"UPDATE RM
+                                SET AmountLocked = RM.AmountLocked - ISNULL((SELECT SUM(M.Quantity * PD.Quantity)
                                                                   FROM [jojosInventory].[dbo].[ManufacturingOrder] M
                                                                   JOIN [jojosInventory].[dbo].[ProductDefinition] PD ON M.IdProduct = PD.IdProduct
-                                                                  WHERE M.Id IN (" + parameterString + @") AND M.Status IN (2, 3)), 0)
-                                WHERE RawMaterial.Id IN (SELECT PD.IdRawMaterial
+                                                                  WHERE M.Id IN (" + parameterString + @") AND M.Status IN (2, 3)
+                                                                    AND PD.IdRawMaterial = RM.Id), 0)
+                                FROM [jojosInventory].[dbo].[RawMaterial] RM
+                                WHERE RM.Id IN (SELECT PD.IdRawMaterial
                                                        FROM [jojosInventory].[dbo].[ManufacturingOrder] M
                                                        JOIN [jojosInventory].[dbo].[ProductDefinition] PD ON M.IdProduct = PD.IdProduct
                                                        WHERE M.Id IN (" + parameterString + @") AND M.Status IN (2, 3))";
@@ -744,7 +748,9 @@ ORDER BY MoID DESC", topH, Category, SKU, CITY, StatusM, dates);
             switch (action)
             {
                 case "4"://finished
-                    sql = string.Format("UPDATE RawMaterial SET CurrentAmount = CurrentAmount - {0}, AmountLocked = AmountLocked - {0} WHERE Id = {1}", Valor, IdRaw);
+                    // Se consume la cantidad nueva (Valor) pero se libera la que quedó reservada (ValoO).
+                    // Usar Valor para liberar deja AmountLocked negativo si la cantidad subió al finalizar.
+                    sql = string.Format("UPDATE RawMaterial SET CurrentAmount = CurrentAmount - {0}, AmountLocked = AmountLocked - {2} WHERE Id = {1}", Valor, IdRaw, ValoO);
                     break;
                 case "2"://Pending
                     sql = string.Format("UPDATE RawMaterial SET AmountLocked = AmountLocked - {2} + {0} WHERE Id = {1}", Valor, IdRaw, ValoO);
