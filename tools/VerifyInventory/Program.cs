@@ -364,6 +364,71 @@ Section("13. Buscar con filtro no rompe la consulta");
           inyeccion.error ? inyeccion.message : $"devolvio {(inyeccion.objet as DataTable)?.Rows.Count} filas");
 }
 
+// ================================================ 14. reportes
+// Cuatro de los cinco arman el pivote y los totales en C# sobre un DataTable, generando una
+// columna por ciudad o por mes. La pagina web no declara columnas: las toma del DataTable.
+Section("14. Reportes: pivote, columnas dinamicas y totales");
+Reset();
+{
+    var dbR = new DbSingleton(Conn);
+    var lookupR = new LookUp(dbR);
+    var reportes = new BcReports(dbR, lookupR);
+
+    Exec(@"DELETE FROM LostRawMaterial; DELETE FROM Product; DELETE FROM RawMaterial;
+           INSERT INTO Product (Name, Sku, StockQuantity, City, IsDeleted) VALUES
+             ('CLIP','P-01', 10, 'MIAMI', 0),
+             ('CLIP','P-01', 25, 'ORLANDO', 0),
+             ('ESPEJO','P-02', 7, 'MIAMI', 0);
+           INSERT INTO RawMaterial (Name, Sku, CurrentAmount, AmountLocked, isDelete) VALUES
+             ('BASE','R-01', 100, 0, 0);");
+
+    // Pivote por ciudad: una columna por ciudad presente, mas Total, mas fila de totales.
+    var qpoh = reportes.QuantityPrintedOnHand();
+    Check("QuantityPrintedOnHand sin error", !qpoh.error, qpoh.message);
+    if (qpoh.objet is DataTable t1)
+    {
+        var cols = t1.Columns.Cast<DataColumn>().Select(c => c.ColumnName).ToList();
+        Check("crea una columna por ciudad", cols.Contains("MIAMI") && cols.Contains("ORLANDO"),
+              string.Join(",", cols));
+        Check("agrega columna Total", cols.Contains("Total"), string.Join(",", cols));
+        // 2 productos distintos + la fila de totales
+        Check("agrega la fila de total general", t1.Rows.Count == 3, $"fueron {t1.Rows.Count} filas");
+
+        DataRow total = t1.Rows[t1.Rows.Count - 1];
+        Check("el total general suma 42 (10+25+7)", Convert.ToInt32(total["Total"]) == 42,
+              $"fue {total["Total"]}");
+    }
+
+    // El plano es el unico sin post-proceso: pasa el SELECT tal cual.
+    var qloh = reportes.QuantityPlainOnHand();
+    Check("QuantityPlainOnHand sin error", !qloh.error, qloh.message);
+    Check("QuantityPlainOnHand devuelve la materia prima", (qloh.objet as DataTable)?.Rows.Count == 1,
+          $"fueron {(qloh.objet as DataTable)?.Rows.Count}");
+
+    // Pivote por mes: la web normaliza el periodo del primer dia del mes 'desde' al ultimo
+    // minuto del mes 'hasta', igual que el escritorio.
+    DateTime d = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-2);
+    DateTime h = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+    string from = d.ToString();
+    string to = h.AddMonths(1).AddMinutes(-1).ToString();
+
+    var qdbp = reportes.QuantityDamagebyPeriod(from, to);
+    Check("QuantityDamagebyPeriod sin error", !qdbp.error, qdbp.message);
+    if (qdbp.objet is DataTable t2)
+    {
+        var cols = t2.Columns.Cast<DataColumn>().Select(c => c.ColumnName).ToList();
+        // 3 meses en el rango, cada uno su columna
+        int columnasMes = cols.Count(c => DateTime.TryParseExact(
+            c, "MMM yyyy", System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.None, out _));
+        Check("crea una columna por mes del rango (3)", columnasMes == 3,
+              $"fueron {columnasMes}: {string.Join(",", cols)}");
+    }
+
+    var qsbp = reportes.QuantitySoldByPeriod(from, to);
+    Check("QuantitySoldByPeriod sin error", !qsbp.error, qsbp.message);
+}
+
 Console.WriteLine("\n" + new string('-', 60));
 Console.WriteLine($"PASS: {pass}   FAIL: {fail}");
 return fail == 0 ? 0 : 1;

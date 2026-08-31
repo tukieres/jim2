@@ -14,7 +14,7 @@
         @ToolBar
     </ToolBarContent>
     <HeaderContent>
-        @foreach (var col in Columns)
+        @foreach (var col in EffectiveColumns)
         {
             <MudTh Style="@(col.Numeric ? "text-align:right" : null)">@col.Title</MudTh>
         }
@@ -24,7 +24,7 @@
         }
     </HeaderContent>
     <RowTemplate>
-        @foreach (var col in Columns)
+        @foreach (var col in EffectiveColumns)
         {
             <MudTd DataLabel="@col.Title" Style="@(col.Numeric ? "text-align:right" : null)">
                 @Format(context, col)
@@ -48,7 +48,7 @@
     public record Column(string Name, string Title, bool Numeric = false, string? Format = null);
 
     [Parameter] public DataTable? Table { get; set; }
-    [Parameter, EditorRequired] public IReadOnlyList<Column> Columns { get; set; } = Array.Empty<Column>();
+    [Parameter] public IReadOnlyList<Column> Columns { get; set; } = Array.Empty<Column>();
     [Parameter] public RenderFragment? ToolBar { get; set; }
     [Parameter] public RenderFragment<DataRow>? RowActions { get; set; }
     [Parameter] public bool Loading { get; set; }
@@ -82,6 +82,26 @@
 
     private IEnumerable<DataRow> VisibleRows =>
         Table == null ? Enumerable.Empty<DataRow>() : Table.Rows.Cast<DataRow>();
+
+    /// <summary>
+    /// Si la página no declara columnas, se muestran todas las del DataTable. Los reportes lo
+    /// necesitan: sus pivotes generan una columna por ciudad o por mes, así que el conjunto
+    /// depende de los datos y no se puede declarar de antemano.
+    /// </summary>
+    private IReadOnlyList<Column> EffectiveColumns
+    {
+        get
+        {
+            if (Columns.Count > 0) { return Columns; }
+            if (Table == null) { return Array.Empty<Column>(); }
+            return Table.Columns.Cast<DataColumn>()
+                .Select(c => new Column(c.ColumnName, c.ColumnName,
+                                        Numeric: c.DataType == typeof(int) || c.DataType == typeof(long)
+                                              || c.DataType == typeof(double) || c.DataType == typeof(decimal)
+                                              || c.DataType == typeof(float)))
+                .ToList();
+        }
+    }
 
     private string Format(DataRow row, Column col)
     {

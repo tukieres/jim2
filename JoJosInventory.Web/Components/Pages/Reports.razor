@@ -1,11 +1,147 @@
 @page "/reports"
 @attribute [Authorize(Policy = Acl.Reports)]
-
-@* La policy es lo que protege la sección. En el escritorio el control de acceso era solo
-   ocultar el botón del menú, y los datos se cargaban antes de comprobarlo. *@
+@using System.Text
+@inject BcReports Rp
+@inject LookUp Lookup
+@inject IJSRuntime JS
 
 <PageTitle>Reports — JoJos Inventory</PageTitle>
 
 <MudText Typo="Typo.h5" Class="mb-4">Reports</MudText>
 
-<MudAlert Severity="Severity.Info">Pendiente de portar.</MudAlert>
+<MudPaper Class="pa-3 mb-4" Elevation="0" Outlined="true">
+    <MudGrid Spacing="2">
+        <MudItem xs="12" md="4">
+            <MudSelect T="string" @bind-Value="reporte" Label="Reporte" Dense="true">
+                @foreach (var r in reportes)
+                {
+                    <MudSelectItem Value="@r.Key">@r.Titulo</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+
+        @* Los campos se habilitan según el reporte, igual que en el escritorio. *@
+        <MudItem xs="12" sm="6" md="2">
+            <MudDatePicker @bind-Date="desde" Label="Desde" DateFormat="MMMM yyyy"
+                           OpenTo="OpenTo.Year" FixDay="1" Disabled="@(!Actual.UsaPeriodo)" />
+        </MudItem>
+        <MudItem xs="12" sm="6" md="2">
+            <MudDatePicker @bind-Date="hasta" Label="Hasta" DateFormat="MMMM yyyy"
+                           OpenTo="OpenTo.Year" FixDay="1" Disabled="@(!Actual.UsaPeriodo)" />
+        </MudItem>
+        <MudItem xs="12" sm="6" md="2">
+            <MudSelect T="string" @bind-Value="ciudad" Label="Ciudad" Dense="true" Clearable="true"
+                       Disabled="@(!Actual.UsaCiudad)">
+                @foreach (string c in Lookup.City ?? new List<string>())
+                {
+                    <MudSelectItem Value="@c">@c</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" md="2" Class="d-flex align-center gap-2">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.PlayArrow" OnClick="Ejecutar">Aplicar</MudButton>
+            <MudButton Variant="Variant.Outlined" Disabled="@(tabla == null || tabla.Rows.Count == 0)"
+                       StartIcon="@Icons.Material.Filled.Download" OnClick="ExportarCsv">CSV</MudButton>
+        </MudItem>
+    </MudGrid>
+</MudPaper>
+
+@if (error != null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@error</MudAlert>
+}
+
+@if (tituloResultado != null)
+{
+    <MudText Typo="Typo.subtitle1" Class="mb-2">@tituloResultado</MudText>
+}
+
+@* Sin columnas declaradas: los pivotes generan una columna por ciudad o por mes, así que el
+   conjunto depende de los datos. La última fila es el total general — es un DataRow más, no
+   adorno de la grilla, y por eso también sale en el CSV. *@
+<DataTableGrid Table="@tabla" Loading="@cargando" EmptyText="Sin datos para ese criterio." />
+
+@code {
+    private record Reporte(string Key, string Titulo, bool UsaPeriodo, bool UsaCiudad);
+
+    private readonly List<Reporte> reportes = new()
+    {
+        new("QPOH", "Quantity Printed on Hand",            false, false),
+        new("QLOH", "Quantity Plain on Hand",              false, false),
+        new("QPCP", "Quantity Printed by City and Period", true,  true),
+        new("QDBP", "Quantity Damage by Period",           true,  false),
+        new("QSBP", "Quantity Sold by Period",             true,  false),
+    };
+
+    private string reporte = "QPOH";
+    private DateTime? desde = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1).AddMonths(-11);
+    private DateTime? hasta = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
+    private string? ciudad;
+
+    private DataTable? tabla;
+    private bool cargando;
+    private string? error;
+    private string? tituloResultado;
+
+    private Reporte Actual => reportes.First(r => r.Key == reporte);
+
+    protected override void OnInitialized() => Ejecutar();
+
+    private void Ejecutar()
+    {
+        cargando = true;
+        error = null;
+        try
+        {
+            // Normalización del periodo: del primer día del mes "desde" al último minuto del
+            // mes "hasta". En el escritorio este bloque está repetido en tres ramas.
+            DateTime d = desde ?? DateTime.Today;
+            DateTime h = hasta ?? DateTime.Today;
+            string from = new DateTime(d.Year, d.Month, 1).ToString();
+            string to = new DateTime(h.Year, h.Month, 1).AddMonths(1).AddMinutes(-1).ToString();
+
+            Base bs = reporte switch
+            {
+                "QPOH" => Rp.QuantityPrintedOnHand(),
+                "QLOH" => Rp.QuantityPlainOnHand(),
+                "QPCP" => Rp.QuantityPrintedbyCityAndPeriod(from, to, ciudad ?? string.Empty),
+                "QDBP" => Rp.QuantityDamagebyPeriod(from, to),
+                "QSBP" => Rp.QuantitySoldByPeriod(from, to),
+                _ => new Base { error = true, message = "Reporte desconocido." },
+            };
+
+            if (bs.error) { error = bs.message; tabla = null; tituloResultado = null; return; }
+
+            tabla = bs.objet as DataTable;
+            tituloResultado = Actual.Titulo
+                + (Actual.UsaCiudad && !string.IsNullOrEmpty(ciudad) ? $" ({ciudad})" : string.Empty);
+        }
+        finally { cargando = false; }
+    }
+
+    private async Task ExportarCsv()
+    {
+        if (tabla == null) { return; }
+
+        var sb = new StringBuilder();
+        sb.AppendLine(string.Join(",", tabla.Columns.Cast<DataColumn>().Select(c => Csv(c.ColumnName))));
+        foreach (DataRow r in tabla.Rows)
+        {
+            sb.AppendLine(string.Join(",", tabla.Columns.Cast<DataColumn>().Select(c => Csv(r[c]?.ToString()))));
+        }
+
+        // UTF-8 con BOM para que Excel abra bien los acentos.
+        byte[] bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
+        string nombre = $"{reporte}_{DateTime.Now:yyyyMMdd_HHmm}.csv";
+        await JS.InvokeVoidAsync("descargarArchivo", nombre, Convert.ToBase64String(bytes), "text/csv");
+    }
+
+    private static string Csv(string? v)
+    {
+        v ??= string.Empty;
+        return v.Contains(',') || v.Contains('"') || v.Contains('\n')
+            ? "\"" + v.Replace("\"", "\"\"") + "\""
+            : v;
+    }
+}
