@@ -1,0 +1,343 @@
+@page "/manufacturing-orders/{Id:int}"
+@attribute [Authorize(Policy = Acl.ManufacturingOrders)]
+@inject BcManufactureOrder Morder
+@inject BcPrinted Printed
+@inject LookUp Lookup
+@inject ISnackbar Snackbar
+@inject IDialogService Dialogs
+@inject NavigationManager Nav
+@inject AuthenticationStateProvider AuthState
+
+<PageTitle>Orden de manufactura @Id — JoJos Inventory</PageTitle>
+
+<MudStack Row="true" AlignItems="AlignItems.Center" Class="mb-4">
+    <MudIconButton Icon="@Icons.Material.Filled.ArrowBack" Href="/manufacturing-orders" />
+    <MudText Typo="Typo.h5">Orden de manufactura @Id</MudText>
+</MudStack>
+
+@if (error != null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@error</MudAlert>
+}
+
+@if (Terminal)
+{
+    <MudAlert Severity="Severity.Info" Class="mb-4">
+        Esta orden está @(statusId == 4 ? "finalizada" : "cancelada"), así que se muestra en solo
+        lectura: su material ya se consumió o se liberó.
+    </MudAlert>
+}
+
+<MudPaper Class="pa-4 mb-4" Elevation="0" Outlined="true">
+    <MudGrid Spacing="3">
+        <MudItem xs="12" sm="3"><MudTextField Value="@nombre" Label="Producto" ReadOnly="true" /></MudItem>
+        <MudItem xs="12" sm="2"><MudTextField Value="@sku" Label="SKU" ReadOnly="true" /></MudItem>
+        <MudItem xs="12" sm="2"><MudTextField Value="@ciudad" Label="Ciudad" ReadOnly="true" /></MudItem>
+        <MudItem xs="12" sm="2">
+            <MudNumericField T="int" Value="@cantidad" Label="Cantidad a fabricar" Disabled="@Terminal"
+                             ValueChanged="CambiarCantidad" Min="0" HideSpinButtons="true" />
+        </MudItem>
+        <MudItem xs="12" sm="3">
+            <MudSelect T="int" Value="@statusId" Label="Status" Dense="true" Disabled="@Terminal"
+                       ValueChanged="@(v => statusId = v)">
+                @* Solo los status con efecto de inventario implementado. Elegir otro dejaba la
+                   orden movida y la reserva sin ajustar. *@
+                @foreach (var s in EstadosSoportados)
+                {
+                    <MudSelectItem Value="@s.Key">@s.Value</MudSelectItem>
+                }
+            </MudSelect>
+        </MudItem>
+        <MudItem xs="12" sm="3">
+            <MudDatePicker @bind-Date="fechaRecibida" Label="Recibida" DateFormat="dd/MM/yyyy" Disabled="@Terminal" />
+        </MudItem>
+        @if (statusId == 4)
+        {
+            <MudItem xs="12" sm="3">
+                <MudDatePicker @bind-Date="fechaFin" Label="Terminada" DateFormat="dd/MM/yyyy" Disabled="@Terminal" />
+            </MudItem>
+        }
+    </MudGrid>
+</MudPaper>
+
+<MudText Typo="Typo.h6" Class="mb-2">Material que consume</MudText>
+<MudPaper Class="pa-3 mb-4" Elevation="0" Outlined="true">
+    <MudTable Items="@materiales" Dense="true" Hover="true" Breakpoint="Breakpoint.None">
+        <HeaderContent>
+            <MudTh>Material</MudTh>
+            <MudTh>SKU</MudTh>
+            <MudTh style="text-align:right">Disponible</MudTh>
+            <MudTh style="text-align:right">Por unidad</MudTh>
+            <MudTh style="text-align:right">Necesita</MudTh>
+            <MudTh style="text-align:right">Restante</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd>@context.Nombre</MudTd>
+            <MudTd>@context.Sku</MudTd>
+            <MudTd style="text-align:right">@context.Disponible</MudTd>
+            <MudTd style="text-align:right">@context.PorUnidad</MudTd>
+            <MudTd style="text-align:right">@context.Necesita</MudTd>
+            @* El faltante se muestra tal cual. El escritorio lo aplanaba a 0 y dejaba guardar
+               igual, así que se reservaba material inexistente sin que nadie lo notara. *@
+            <MudTd style="text-align:right">
+                <span style="@(context.Restante < 0 ? "color:var(--mud-palette-error)" : null)">
+                    @context.Restante
+                </span>
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+</MudPaper>
+
+@if (ordenesCliente.Count > 0)
+{
+    <MudText Typo="Typo.h6" Class="mb-2">Órdenes de cliente que cubre</MudText>
+    <MudPaper Class="pa-3 mb-4" Elevation="0" Outlined="true">
+        <MudTable Items="@ordenesCliente" Dense="true" Hover="true" Breakpoint="Breakpoint.None">
+            <HeaderContent>
+                <MudTh style="width:1%"></MudTh>
+                <MudTh>Orden #</MudTh>
+                <MudTh>Order Source #</MudTh>
+                <MudTh>Fecha</MudTh>
+                <MudTh style="text-align:right">Cantidad</MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>
+                    <MudCheckBox T="bool" Value="@context.Marcada" Disabled="@Terminal"
+                                 ValueChanged="@(v => Marcar(context, v))" Dense="true" />
+                </MudTd>
+                <MudTd>@context.OrderId</MudTd>
+                <MudTd>@context.Origen</MudTd>
+                <MudTd>@context.Fecha</MudTd>
+                <MudTd style="text-align:right">@context.Cantidad</MudTd>
+            </RowTemplate>
+        </MudTable>
+    </MudPaper>
+}
+
+@if (!Terminal)
+{
+    <MudStack Row="true" Spacing="2">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@guardando"
+                   StartIcon="@Icons.Material.Filled.Save" OnClick="Guardar">Guardar</MudButton>
+        <MudButton Variant="Variant.Outlined" Href="/manufacturing-orders">Cancelar</MudButton>
+    </MudStack>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private class MaterialLinea
+    {
+        public int RawId { get; set; }
+        public string Nombre { get; set; } = string.Empty;
+        public string Sku { get; set; } = string.Empty;
+        public int Disponible { get; set; }
+        public int PorUnidad { get; set; }
+        public int Necesita { get; set; }
+        public int Restante => Disponible - Necesita;
+    }
+
+    private class OrdenClienteLinea
+    {
+        public int OrderId { get; set; }
+        public int OrderItemId { get; set; }
+        public string Origen { get; set; } = string.Empty;
+        public string Fecha { get; set; } = string.Empty;
+        public int Cantidad { get; set; }
+        public bool Marcada { get; set; }
+    }
+
+    // Los mismos cuatro que sabe ajustar DbSingleton.ManufactureOrder_RawMaterialUpdate.
+    private static readonly int[] SoportadosIds = { 2, 3, 4, 6 };
+
+    private int productId, statusId = 2, statusOriginal = 2, cantidad;
+    private string nombre = string.Empty, sku = string.Empty, ciudad = string.Empty;
+    private DateTime? fechaRecibida = DateTime.Today, fechaFin = DateTime.Today;
+    private List<MaterialLinea> materiales = new();
+    private List<OrdenClienteLinea> ordenesCliente = new();
+    private bool guardando;
+    private string? error;
+    private string userId = "0";
+
+    private bool Terminal => statusOriginal == 4 || statusOriginal == 6;
+
+    private IEnumerable<KeyValuePair<int, string>> EstadosSoportados =>
+        (Lookup.ManufacturingOrdersStatusType ?? new Dictionary<int, string>())
+            .Where(s => SoportadosIds.Contains(s.Key) || s.Key == statusOriginal);
+
+    protected override async Task OnInitializedAsync()
+    {
+        var estado = await AuthState.GetAuthenticationStateAsync();
+        userId = estado.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "0";
+        Cargar();
+    }
+
+    private void Cargar()
+    {
+        Base cab = Morder.ManufactureOrderGetOrderById(Id.ToString());
+        if (cab.objet is not DataTable dt || dt.Rows.Count == 0) { error = "No se encontró la orden."; return; }
+
+        DataRow r = dt.Rows[0];
+        productId = Convert.ToInt32(r["PoID"]);
+        nombre = r["Category"]?.ToString() ?? string.Empty;
+        sku = r["SKU"]?.ToString() ?? string.Empty;
+        ciudad = r["City"]?.ToString() ?? string.Empty;
+        cantidad = Convert.ToInt32(r["QtyRequired"]);
+        statusId = statusOriginal = Convert.ToInt32(r["MoStatusId"]);
+        if (r["ReceivedDate"] != DBNull.Value) { fechaRecibida = Convert.ToDateTime(r["ReceivedDate"]); }
+        if (r["FinishDate"] != DBNull.Value) { fechaFin = Convert.ToDateTime(r["FinishDate"]); }
+
+        CargarMateriales();
+        CargarOrdenesCliente();
+    }
+
+    private void CargarMateriales()
+    {
+        Base bs = Morder.ManufactureCustomerOrderCalculator(productId.ToString());
+        if (bs.objet is not DataTable dt) { return; }
+
+        materiales = dt.Rows.Cast<DataRow>()
+            .Where(r => r["RawId"] != DBNull.Value)
+            .Select(r => new MaterialLinea
+            {
+                RawId = Convert.ToInt32(r["RawId"]),
+                Nombre = r["RawName"]?.ToString() ?? string.Empty,
+                Sku = r["RawSKU"]?.ToString() ?? string.Empty,
+                Disponible = r["RawCurrentAmount"] == DBNull.Value ? 0 : Convert.ToInt32(r["RawCurrentAmount"]),
+                PorUnidad = r["RawQty"] == DBNull.Value ? 0 : Convert.ToInt32(r["RawQty"]),
+            })
+            .ToList();
+        Recalcular();
+    }
+
+    private void CargarOrdenesCliente()
+    {
+        Base bs = Morder.ManufactureOrderGetOrderItemsByProductEdit(productId.ToString(), Id.ToString(), statusOriginal.ToString());
+        if (bs.objet is not DataTable dt) { return; }
+
+        ordenesCliente = dt.Rows.Cast<DataRow>()
+            .Where(r => r["OrderId"] != DBNull.Value)
+            .Select(r => new OrdenClienteLinea
+            {
+                OrderId = Convert.ToInt32(r["OrderId"]),
+                OrderItemId = r["OrderItemsId"] == DBNull.Value ? 0 : Convert.ToInt32(r["OrderItemsId"]),
+                Origen = r["OrderSource"]?.ToString() ?? string.Empty,
+                Fecha = r["OrderDate"] == DBNull.Value ? string.Empty : Convert.ToDateTime(r["OrderDate"]).ToShortDateString(),
+                Cantidad = r["Quantity"] == DBNull.Value ? 0 : Convert.ToInt32(r["Quantity"]),
+                // omom trae el id de la orden de manufactura a la que ya está mapeada.
+                Marcada = dt.Columns.Contains("omom") && r["omom"] != DBNull.Value
+                          && r["omom"].ToString() == Id.ToString(),
+            })
+            .ToList();
+    }
+
+    /// <summary>Marca o desmarca una orden de cliente para incluirla en esta manufactura.</summary>
+    private void Marcar(OrdenClienteLinea oc, bool marcada) => oc.Marcada = marcada;
+
+    private void CambiarCantidad(int v)
+    {
+        cantidad = v < 0 ? 0 : v;
+        Recalcular();
+    }
+
+    private void Recalcular()
+    {
+        foreach (var m in materiales) { m.Necesita = cantidad * m.PorUnidad; }
+    }
+
+    private async Task Guardar()
+    {
+        // Se avisa del faltante pero no se bloquea: la decisión tomada al arreglar el stock
+        // negativo. El escritorio ni siquiera lo mostraba.
+        var faltantes = materiales.Where(m => m.Restante < 0).ToList();
+        if (faltantes.Count > 0)
+        {
+            string detalle = string.Join("\n", faltantes.Select(m => $"   {m.Sku} — faltan {-m.Restante}"));
+            if (!await Dialogs.ConfirmAsync(
+                "Material insuficiente",
+                $"No hay material suficiente para esta cantidad:\n\n{detalle}\n\n"
+                + "Guardar reservará material que no está en existencia. ¿Continuar?", "Continuar"))
+            {
+                return;
+            }
+        }
+
+        guardando = true;
+        error = null;
+
+        // Los siete pasos van dentro de una unidad de trabajo: o entra todo o no entra nada.
+        Base work = Morder.BeginWork();
+        if (work.error) { error = work.message; guardando = false; return; }
+
+        try
+        {
+            // 1. limpiar el mapeo anterior
+            Base r = Morder.ManufactureOrder_MappingClear(Id.ToString());
+            if (Falla(r, "limpiando el mapeo anterior")) { return; }
+
+            // 2. persistir status, cantidad y fechas
+            string? finish = statusId == 4 ? (fechaFin ?? DateTime.Today).ToString("yyyy-MM-dd") : null;
+            r = Morder.ManufactureOrderUpdate(userId, (fechaRecibida ?? DateTime.Today).ToString("yyyy-MM-dd"),
+                                              finish, statusId.ToString(), cantidad.ToString(), Id.ToString());
+            if (Falla(r, "actualizando la orden")) { return; }
+
+            // Una orden cancelada no se vuelve a mapear, para no bloquear futuros mapeos.
+            if (statusId != 6)
+            {
+                foreach (var oc in ordenesCliente.Where(o => o.Marcada))
+                {
+                    // 3. remapear
+                    r = Morder.ManufactureOrder_MappingCreate(oc.OrderId.ToString(), Id.ToString(), productId.ToString());
+                    if (Falla(r, $"mapeando la orden {oc.OrderId}")) { return; }
+
+                    // 4. mover el status del item de cliente
+                    r = Morder.ManufactureOrder_OrderItemUpdate(oc.OrderItemId.ToString(), statusId - 1);
+                    if (Falla(r, $"actualizando el item de la orden {oc.OrderId}")) { return; }
+
+                    // 5. al finalizar, descontar del stock lo que se entrega
+                    if (statusId == 4)
+                    {
+                        r = Printed.PrintedProductsIncreaseOrdecrease(productId, oc.Cantidad.ToString(), "-");
+                        if (Falla(r, "descontando el stock entregado")) { return; }
+                    }
+                }
+            }
+
+            // 6. ajustar la materia prima. Lo que se libera sale del snapshot de la reserva.
+            foreach (var m in materiales)
+            {
+                r = Morder.ManufactureOrder_RawMaterialUpdate(Id.ToString(), m.RawId.ToString(),
+                                                              m.Necesita.ToString(), statusId.ToString());
+                if (Falla(r, $"ajustando el material {m.Sku}")) { return; }
+            }
+
+            // 7. al finalizar, sumar al stock lo fabricado
+            if (statusId == 4)
+            {
+                r = Printed.PrintedProductsIncreaseOrdecrease(productId, cantidad.ToString(), "+");
+                if (Falla(r, "sumando el producto fabricado")) { return; }
+            }
+
+            Base commit = Morder.CommitWork();
+            if (commit.error) { error = commit.message; return; }
+
+            Snackbar.Add("Orden guardada.", Severity.Success);
+            Nav.NavigateTo("/manufacturing-orders");
+        }
+        finally
+        {
+            // Descarta la unidad de trabajo si no llegó a confirmarse. Seguro aunque ya se
+            // haya hecho commit.
+            Morder.RollbackWork();
+            guardando = false;
+        }
+    }
+
+    /// <summary>Registra el error y corta. Cualquier paso que falle aborta el guardado entero.</summary>
+    private bool Falla(Base r, string donde)
+    {
+        if (!r.error) { return false; }
+        error = $"Error {donde}: {r.message}";
+        return true;
+    }
+}

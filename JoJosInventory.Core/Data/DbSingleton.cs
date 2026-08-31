@@ -614,12 +614,12 @@ WHERE ManufacturingOrder.Id = {0}", ManufactureOrderId);
             bs.message = "";
             try
             {
-                string topH, finished, received, dates;
-                if (!String.IsNullOrEmpty(topCount)) { topH = "TOP " + topCount; } else { topH = "TOP 100"; }
-                if (!String.IsNullOrEmpty(Received)) { received = " AND Received >= '" + Received + "'"; } else { received = ""; }
-                if (!String.IsNullOrEmpty(Finished)) { finished = " AND Finished <= '" + Finished + "'"; } else { finished = ""; }
-
-                dates = received + finished;
+                // topCount se valida como número antes de concatenarse: TOP no admite parámetro
+                // en esta forma, así que es lo único que sigue interpolado.
+                string topH = int.TryParse(topCount, out int n) && n > 0 ? "TOP " + n : "TOP 100";
+                string received = String.IsNullOrEmpty(Received) ? "" : " AND Received >= @received";
+                string finished = String.IsNullOrEmpty(Finished) ? "" : " AND Finished <= @finished";
+                string dates = received + finished;
 
                 string sql = string.Format(@"SELECT * FROM
 (
@@ -637,13 +637,19 @@ ON Product.Id = ManufacturingOrder.IdProduct
 ORDER BY MoID DESC
 ) AS CO
 WHERE
-Category LIKE '%{1}%' AND
-SKU LIKE '%{2}%' AND
-CITY LIKE '%{3}%' AND
-StatusM LIKE '%{4}%' {5}
-ORDER BY MoID DESC", topH, Category, SKU, CITY, StatusM, dates);
+ISNULL(Category,'') LIKE @category AND
+ISNULL(SKU,'') LIKE @sku AND
+ISNULL(CITY,'') LIKE @city AND
+ISNULL(StatusM,'') LIKE @statusM {1}
+ORDER BY MoID DESC", topH, dates);
 
                 SqlCommand cmd = NewCommand(sql);
+                cmd.Parameters.AddWithValue("@category", "%" + (Category ?? string.Empty) + "%");
+                cmd.Parameters.AddWithValue("@sku", "%" + (SKU ?? string.Empty) + "%");
+                cmd.Parameters.AddWithValue("@city", "%" + (CITY ?? string.Empty) + "%");
+                cmd.Parameters.AddWithValue("@statusM", "%" + (StatusM ?? string.Empty) + "%");
+                if (!String.IsNullOrEmpty(Received)) { cmd.Parameters.AddWithValue("@received", Received); }
+                if (!String.IsNullOrEmpty(Finished)) { cmd.Parameters.AddWithValue("@finished", Finished); }
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();
