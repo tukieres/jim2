@@ -44,15 +44,60 @@ namespace JoJosInventory.Froms
             this.DialogResult = DialogResult.Cancel;
         }
 
+        /// <summary>
+        /// Avisa si algún material queda en negativo con la cantidad pedida y devuelve false si
+        /// el operador decide no continuar. Se avisa pero no se bloquea: puede haber material
+        /// que el sistema no refleja todavía.
+        /// </summary>
+        private bool ConfirmRawMaterialShortfall()
+        {
+            List<string> shortfalls = new List<string>();
+            foreach (DataGridViewRow row in dgv.Rows)
+            {
+                if (row.Cells["TotalRaw"].Value == null) { continue; }
+                int rest;
+                if (!int.TryParse(row.Cells["TotalRaw"].Value.ToString(), out rest) || rest >= 0) { continue; }
+                shortfalls.Add(string.Format("   {0}  —  short by {1}", row.Cells["RawSKU"].Value, -rest));
+            }
+            if (shortfalls.Count == 0) { return true; }
+
+            DialogResult confirm = MessageBox.Show(
+                "There is not enough raw material for this quantity:\r\n\r\n"
+                + string.Join("\r\n", shortfalls)
+                + "\r\n\r\nSaving will reserve material that is not in stock. Continue?",
+                "Insufficient raw material", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+            return confirm == DialogResult.Yes;
+        }
+
         private void btnSave_Click(object sender, EventArgs e)
         {
-            this.Cursor = Cursors.WaitCursor;
-            Base bs = morder.ManufactureOrderCreate(login.Id, ProductId.ToString(), dpDate.Value.Date.ToString("yyyy-MM-dd"), "2", txtQuantity.Text);
-            DataTable dcorder = (DataTable)bs.objet;                        
-            this.Cursor = Cursors.Default;
-            if (!bs.error)
+            if (!ConfirmRawMaterialShortfall()) { return; }
+
+            btnSave.Enabled = false;
+
+            // Crear la orden, mapearla y reservar el material tiene que ser todo o nada. Si la
+            // reserva fallaba a mitad, la orden quedaba creada con solo parte de su material
+            // reservado, y al cancelarla o borrarla se liberaba el total: AmountLocked negativo.
+            Base work = morder.BeginWork();
+            if (work.error)
             {
-                this.DialogResult = DialogResult.OK;
+                btnSave.Enabled = true;
+                MessageBox.Show(work.message, "Error starting save", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            try
+            {
+                this.Cursor = Cursors.WaitCursor;
+                Base bs = morder.ManufactureOrderCreate(login.Id, ProductId.ToString(), dpDate.Value.Date.ToString("yyyy-MM-dd"), "2", txtQuantity.Text);
+                this.Cursor = Cursors.Default;
+                if (bs.error)
+                {
+                    MessageBox.Show(bs.message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                DataTable dcorder = (DataTable)bs.objet;
                 int ManufactureOrderId = Convert.ToInt32(dcorder.Rows[0][0]);
 
                 //********************
@@ -60,11 +105,11 @@ namespace JoJosInventory.Froms
                 {
                     if (row.Cells["Add"] != null && row.Cells["Add"].Value != null && !row.IsNewRow)
                     {
-                        bool isChecked = Convert.ToBoolean(row.Cells["Add"].Value);                    
+                        bool isChecked = Convert.ToBoolean(row.Cells["Add"].Value);
                         if (isChecked)
                         {
                             int odi = Int32.Parse(row.Cells["OrderId"].Value.ToString());
-                            ManufactureOrder_MappingCreate(odi.ToString(), ManufactureOrderId.ToString(), ProductId.ToString());                            
+                            if (!ManufactureOrder_MappingCreate(odi.ToString(), ManufactureOrderId.ToString(), ProductId.ToString())) { return; }
                         }
                     }
                 }
@@ -72,50 +117,58 @@ namespace JoJosInventory.Froms
                 //Updating Raw Material
                 foreach (DataGridViewRow rowi in dgv.Rows)
                 {
-                    ManufactureOrder_RawMaterialUpdate(rowi.Cells["RawId"].Value.ToString(), rowi.Cells["ToManufacture"].Value.ToString());
+                    if (!ManufactureOrder_RawMaterialUpdate(rowi.Cells["RawId"].Value.ToString(), rowi.Cells["ToManufacture"].Value.ToString())) { return; }
                 }
 
-
+                Base commit = morder.CommitWork();
+                if (commit.error)
+                {
+                    MessageBox.Show(commit.message, "Error saving", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                this.DialogResult = DialogResult.OK;
             }
-            else
+            finally
             {
-                MessageBox.Show(bs.message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                morder.RollbackWork();
+                this.Cursor = Cursors.Default;
+                if (this.DialogResult != DialogResult.OK) { btnSave.Enabled = true; }
             }
-
-
         }
-        private void ManufactureOrder_MappingCreate(string IdOrder, string ManufactureOrderId, string ProductId)
+
+        /// <summary>Devuelve true si el mapeo y la actualización del order item se aplicaron.</summary>
+        private bool ManufactureOrder_MappingCreate(string IdOrder, string ManufactureOrderId, string ProductId)
         {
             this.Cursor = Cursors.WaitCursor;
-            Base bs = morder.ManufactureOrder_MappingCreate(IdOrder, ManufactureOrderId, ProductId);            
+            Base bs = morder.ManufactureOrder_MappingCreate(IdOrder, ManufactureOrderId, ProductId);
             this.Cursor = Cursors.Default;
-
+            if (bs.error)
+            {
+                MessageBox.Show(bs.message, "Error mapping customer order", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
+            }
 
             bs = morder.ManufactureOrder_OrderItemUpdate(IdOrder, ProductId);
             this.Cursor = Cursors.Default;
-            if (!bs.error)
+            if (bs.error)
             {
-
+                MessageBox.Show(bs.message, "Error updating order item", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
             }
-            else
-            {
-                MessageBox.Show(bs.message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            }
-
+            return true;
         }
 
-        private void ManufactureOrder_RawMaterialUpdate(string IdRaw, string Valor)
+        /// <summary>Devuelve true si la reserva de materia prima se aplicó.</summary>
+        private bool ManufactureOrder_RawMaterialUpdate(string IdRaw, string Valor)
         {
             Base bs = morder.ManufactureOrder_RawMaterialUpdate(IdRaw, Valor);
             this.Cursor = Cursors.Default;
-            if (!bs.error)
+            if (bs.error)
             {
-
+                MessageBox.Show(bs.message, "Error reserving raw material", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
             }
-            else
-            {
-                MessageBox.Show(bs.message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            }
+            return true;
 
         }
 
@@ -316,13 +369,10 @@ namespace JoJosInventory.Froms
                 int ToManu = Int32.Parse(txtQuantity.Text.ToString()) * rawQty;
                 int Rest = rawCurrentAmount - Int32.Parse(txtQuantity.Text.ToString()) * rawQty;
 
-                if (Rest < 0)
-                {
-                    Rest = 0;
-                }
-
-
+                // Mostrar el faltante real en vez de aplanarlo a 0. Esconderlo permitía crear
+                // órdenes que reservan material inexistente sin que nadie lo notara.
                 row.Cells["TotalRaw"].Value = Rest;
+                row.Cells["TotalRaw"].Style.ForeColor = Rest < 0 ? Color.Red : dgv.DefaultCellStyle.ForeColor;
                 row.Cells["ToManufacture"].Value = ToManu;
             }
             btnSave.Enabled = true;

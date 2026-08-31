@@ -34,66 +34,119 @@ namespace JoJosInventory.Froms
             this.DialogResult = DialogResult.Cancel;
         }
 
+        /// <summary>
+        /// Avisa si algún material queda en negativo con la cantidad pedida y devuelve false si
+        /// el operador decide no continuar. Se avisa pero no se bloquea: puede haber material
+        /// que el sistema no refleja todavía.
+        /// </summary>
+        private bool ConfirmRawMaterialShortfall()
+        {
+            List<string> shortfalls = new List<string>();
+            foreach (DataGridViewRow row in dgv.Rows)
+            {
+                if (row.Cells["TotalRaw"].Value == null) { continue; }
+                int rest;
+                if (!int.TryParse(row.Cells["TotalRaw"].Value.ToString(), out rest) || rest >= 0) { continue; }
+                shortfalls.Add(string.Format("   {0}  —  short by {1}", row.Cells["RawSKU"].Value, -rest));
+            }
+            if (shortfalls.Count == 0) { return true; }
+
+            DialogResult confirm = MessageBox.Show(
+                "There is not enough raw material for this quantity:\r\n\r\n"
+                + string.Join("\r\n", shortfalls)
+                + "\r\n\r\nSaving will reserve material that is not in stock. Continue?",
+                "Insufficient raw material", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+            return confirm == DialogResult.Yes;
+        }
+
         private void btnSave_Click(object sender, EventArgs e)
         {
-            this.Cursor = Cursors.WaitCursor;
-            Base bs = morder.ManufactureOrderCreate(login.Id, ProductId.ToString(), dpDate.Value.Date.ToString("yyyy-MM-dd"), "2", txtQuantity.Text);
-            DataTable dcorder = (DataTable)bs.objet;                        
-            this.Cursor = Cursors.Default;
-            if (!bs.error)
+            if (!ConfirmRawMaterialShortfall()) { return; }
+
+            btnSave.Enabled = false;
+
+            // Todo o nada: antes, si el INSERT del mapeo fallaba, la orden quedaba creada sin
+            // reservar nada de material (la reserva estaba anidada dentro del if de éxito del
+            // mapeo), pero al cancelarla o borrarla se liberaba el total igual.
+            Base work = morder.BeginWork();
+            if (work.error)
             {
-                this.DialogResult = DialogResult.OK;
-                int ManufactureOrderId = Convert.ToInt32(dcorder.Rows[0][0]);
-                ManufactureOrder_MappingCreate(OrderId.ToString(), ManufactureOrderId.ToString(), ProductId.ToString());
+                btnSave.Enabled = true;
+                MessageBox.Show(work.message, "Error starting save", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
             }
-            else
+
+            try
             {
-                MessageBox.Show(bs.message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                this.Cursor = Cursors.WaitCursor;
+                Base bs = morder.ManufactureOrderCreate(login.Id, ProductId.ToString(), dpDate.Value.Date.ToString("yyyy-MM-dd"), "2", txtQuantity.Text);
+                this.Cursor = Cursors.Default;
+                if (bs.error)
+                {
+                    MessageBox.Show(bs.message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+
+                DataTable dcorder = (DataTable)bs.objet;
+                int ManufactureOrderId = Convert.ToInt32(dcorder.Rows[0][0]);
+                if (!ManufactureOrder_MappingCreate(OrderId.ToString(), ManufactureOrderId.ToString(), ProductId.ToString())) { return; }
+
+                Base commit = morder.CommitWork();
+                if (commit.error)
+                {
+                    MessageBox.Show(commit.message, "Error saving", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                this.DialogResult = DialogResult.OK;
+            }
+            finally
+            {
+                morder.RollbackWork();
+                this.Cursor = Cursors.Default;
+                if (this.DialogResult != DialogResult.OK) { btnSave.Enabled = true; }
             }
         }
 
-        private void ManufactureOrder_MappingCreate(string IdOrder, string ManufactureOrderId, string ProductId)
+        /// <summary>Devuelve true si el mapeo, la reserva de material y el order item se aplicaron.</summary>
+        private bool ManufactureOrder_MappingCreate(string IdOrder, string ManufactureOrderId, string ProductId)
         {
-            Base bs = morder.ManufactureOrder_MappingCreate(IdOrder, ManufactureOrderId, ProductId);            
+            Base bs = morder.ManufactureOrder_MappingCreate(IdOrder, ManufactureOrderId, ProductId);
             this.Cursor = Cursors.Default;
-            if (!bs.error)
+            if (bs.error)
             {
-
-                foreach (DataGridViewRow row in dgv.Rows)
-                {
-                    ManufactureOrder_RawMaterialUpdate(row.Cells["RawId"].Value.ToString(), row.Cells["ToManufacture"].Value.ToString());
-                }
+                MessageBox.Show(bs.message, "Error mapping customer order", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
             }
-            else
+
+            foreach (DataGridViewRow row in dgv.Rows)
             {
-                MessageBox.Show(bs.message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                if (!ManufactureOrder_RawMaterialUpdate(row.Cells["RawId"].Value.ToString(), row.Cells["ToManufacture"].Value.ToString()))
+                {
+                    return false;
+                }
             }
 
             bs = morder.ManufactureOrder_OrderItemUpdate(OrderItemId.ToString(),2);
             this.Cursor = Cursors.Default;
-            if (!bs.error)
+            if (bs.error)
             {
-
+                MessageBox.Show(bs.message, "Error updating order item", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
             }
-            else
-            {
-                MessageBox.Show(bs.message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            }
+            return true;
         }
 
-        private void ManufactureOrder_RawMaterialUpdate(string IdRaw, string Valor)
+        /// <summary>Devuelve true si la reserva de materia prima se aplicó.</summary>
+        private bool ManufactureOrder_RawMaterialUpdate(string IdRaw, string Valor)
         {
             Base bs = morder.ManufactureOrder_RawMaterialUpdate(IdRaw, Valor);
             this.Cursor = Cursors.Default;
-            if (!bs.error)
+            if (bs.error)
             {
-
+                MessageBox.Show(bs.message, "Error reserving raw material", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
             }
-            else
-            {
-                MessageBox.Show(bs.message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            }
-            
+            return true;
         }
 
         private void txtQuantity_KeyPress(object sender, KeyPressEventArgs e)
@@ -225,13 +278,10 @@ namespace JoJosInventory.Froms
                 //int Rest = Int32.Parse(row.Cells["RawCurrentAmount"].Value.ToString()) - Int32.Parse(txtQuantity.Text.ToString()) * Int32.Parse(row.Cells["RawQty"].Value.ToString());
                 int Rest = rawCurrentAmount - Int32.Parse(txtQuantity.Text.ToString()) * rawQty;
 
-                if (Rest < 0)
-                {
-                    Rest = 0;
-                }
-
-
+                // Mostrar el faltante real en vez de aplanarlo a 0. Esconderlo permitía crear
+                // órdenes que reservan material inexistente sin que nadie lo notara.
                 row.Cells["TotalRaw"].Value = Rest;
+                row.Cells["TotalRaw"].Style.ForeColor = Rest < 0 ? Color.Red : dgv.DefaultCellStyle.ForeColor;
                 row.Cells["ToManufacture"].Value = ToManu;
             }
             btnSave.Enabled = true;

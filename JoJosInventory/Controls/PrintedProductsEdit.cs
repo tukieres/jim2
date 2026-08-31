@@ -13,6 +13,7 @@ namespace JoJosInventory.Controls
         BcPrinted printed = BcPrinted.Instance;
         Base bc;
         DataTable dt;
+        string? QtyOriginal; // stock tal como se cargó, para no reescribirlo si no se tocó
 
         public PrintedProductsEdit(int id)
         {
@@ -212,6 +213,7 @@ namespace JoJosInventory.Controls
                 cmbSku.Text = dr[2].ToString();
                 cmbCity.Text = dr[7].ToString();
                 txtQty.Text = dr[5].ToString();
+                QtyOriginal = txtQty.Text;
                 txtDescription.Text = dr[4].ToString();
                 txtShortDescription.Text = dr[3].ToString();
             }
@@ -344,7 +346,13 @@ namespace JoJosInventory.Controls
                 }
             }
 
-            Base bs = printed.PrintedProductsEdit(Id, cmbCategory.Text, cmbSku.Text, txtShortDescription.Text, txtDescription.Text, txtQty.Text, cmbCity.Text, concatenate);
+            // Este método corre en cada cambio de la lista de materiales, no solo al editar el
+            // stock. Reescribir StockQuantity con el valor cargado al abrir la pantalla revertía
+            // en silencio las ventas y las manufacturas ocurridas mientras tanto.
+            bool qtyChanged = txtQty.Text.Trim() != (QtyOriginal ?? string.Empty).Trim();
+
+            Base bs = printed.PrintedProductsEdit(Id, cmbCategory.Text, cmbSku.Text, txtShortDescription.Text, txtDescription.Text, txtQty.Text, cmbCity.Text, concatenate, qtyChanged);
+            if (!bs.error && qtyChanged) { QtyOriginal = txtQty.Text; }
 
             FilterDgv();
             

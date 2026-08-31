@@ -16,11 +16,16 @@ namespace JoJosInventory.Classes
         {
             return myDb.LostBaseMaterialSearch(FromDate, ToDate);  
         }
-        public Base BaseMaterialEdit(int Id, string name, string sku, DateOnly? dueDate, string qty)
+        public Base BaseMaterialEdit(int Id, string name, string sku, DateOnly? dueDate, string qty, bool updateQty = true)
         {
-            Base b = myDb.BaseMaterialEdit(Id, name, sku, dueDate, qty);
+            Base b = myDb.BaseMaterialEdit(Id, name, sku, dueDate, qty, updateQty);
             if (!b.error) { lookup.UpdateLookUp(); }
             return b;
+        }
+
+        public Base BaseMaterialIncreaseOrdecrease(int id, string value, string symbol)
+        {
+            return myDb.BaseMaterialIncreaseOrdecrease(id, value, symbol);
         }
 
         public Base BaseMaterialAdd(string name, string sku, DateOnly? dueDate, string qty )

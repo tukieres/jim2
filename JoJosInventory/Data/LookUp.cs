@@ -121,9 +121,23 @@ namespace JoJosInventory.Data
                     }
                 }
             }
-            catch (Exception ex) { }
+            catch (Exception ex)
+            {
+                // El fallo se tragaba en silencio y aun así se disparaba el evento de "lookup
+                // actualizado", así que los combos quedaban con datos viejos presentados como
+                // recién refrescados — y esos valores se escriben después a la base de datos.
+                LastError = ex.Message;
+                return;
+            }
+            LastError = null;
             OnEvent_UpdateLoopUp(new EventArgs());
         }
+
+        /// <summary>
+        /// Mensaje del último refresco fallido, o null si el último refresco fue correcto.
+        /// Las listas conservan los datos del último refresco bueno.
+        /// </summary>
+        public string? LastError { get; private set; }
 
         public static LookUp Instance
         {

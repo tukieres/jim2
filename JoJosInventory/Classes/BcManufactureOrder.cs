@@ -11,6 +11,13 @@ namespace JoJosInventory.Classes
         private BcManufactureOrder()
         {
         }
+
+        // Unidad de trabajo. Guardar una orden de manufactura toca cinco tablas desde varios
+        // bucles de la UI; envolver la secuencia evita que un fallo a mitad deje unas filas
+        // aplicadas y otras no. Alcanza a todas las clases Bc porque comparten el DbSingleton.
+        public Base BeginWork() { return myDb.BeginWork(); }
+        public Base CommitWork() { return myDb.CommitWork(); }
+        public void RollbackWork() { myDb.RollbackWork(); }
         public static BcManufactureOrder Instance
         {
             get

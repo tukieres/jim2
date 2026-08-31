@@ -22,9 +22,9 @@ namespace JoJosInventory.Classes
         {
             return myDb.LostPrintedSearch(FromDate, ToDate);
         }
-        public Base PrintedProductsEdit(int id, string name, string sku, string shortDescription, string fullDescription, string qty, string city, string lista)
+        public Base PrintedProductsEdit(int id, string name, string sku, string shortDescription, string fullDescription, string qty, string city, string lista, bool updateQty = true)
         {
-            Base b = myDb.PrintedProductsEdit(id,name,sku,shortDescription,fullDescription,qty,city,lista);
+            Base b = myDb.PrintedProductsEdit(id,name,sku,shortDescription,fullDescription,qty,city,lista,updateQty);
             if (b.error == false)
             {
                 lookup.UpdateLookUp();

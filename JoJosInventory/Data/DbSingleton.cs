@@ -29,7 +29,7 @@ namespace JoJosInventory.Data
             try
             {
                 string sql = string.Format("SELECT * FROM[jojosInventory].[dbo].[RawCategories]");
-                SqlCommand cmd = new SqlCommand(sql, connection);
+                SqlCommand cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     while (reader.Read())
@@ -41,7 +41,7 @@ namespace JoJosInventory.Data
                 }
 
                 sql = string.Format("SELECT * FROM[jojosInventory].[dbo].[RawMaterial]");
-                cmd = new SqlCommand(sql, connection);
+                cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     while (reader.Read())
@@ -54,7 +54,7 @@ namespace JoJosInventory.Data
 
 
                 sql = string.Format("SELECT *  FROM [jojosInventory].[dbo].[Cities]");
-                cmd = new SqlCommand(sql, connection);
+                cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     while (reader.Read())
@@ -64,7 +64,7 @@ namespace JoJosInventory.Data
                 }                
 
                 sql = string.Format("SELECT * FROM[jojosInventory].[dbo].[OrderStatusType] WHERE IsDelete = 0");
-                cmd = new SqlCommand(sql, connection);
+                cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     while (reader.Read())
@@ -74,7 +74,7 @@ namespace JoJosInventory.Data
                 }
 
                 sql = string.Format("SELECT [Id],[Store],[City] FROM [jojosInventory].[dbo].[Customers] WHERE IsDelete = 0 ORDER BY Store");
-                cmd = new SqlCommand(sql, connection);
+                cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     while (reader.Read())
@@ -84,7 +84,7 @@ namespace JoJosInventory.Data
                 }
 
                 sql = string.Format("SELECT TOP 1500 Id, CAST(Id AS NVARCHAR(MAX)) AS Idi FROM [Order] WHERE IsDelete = 0 AND CustomerId IN (SELECT Id FROM Customers WHERE IsDelete =0) ORDER BY ID DESC");
-                cmd = new SqlCommand(sql, connection);
+                cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     while (reader.Read())
@@ -94,7 +94,7 @@ namespace JoJosInventory.Data
                 }
 
                 sql = string.Format("SELECT[Id],[Name] FROM[jojosInventory].[dbo].[OrderItemsStatusType]");
-                cmd = new SqlCommand(sql, connection);
+                cmd = NewCommand(sql);
                 resultDictionaryOrdersItemsStatus.Add(-1, "Select");
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
@@ -105,7 +105,7 @@ namespace JoJosInventory.Data
                 }
 
                 sql = string.Format("SELECT Id, Status FROM ManufacturingOrdersStatusType");
-                cmd = new SqlCommand(sql, connection);
+                cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     while (reader.Read())
@@ -115,7 +115,7 @@ namespace JoJosInventory.Data
                 }
 
                 sql = string.Format("SELECT [Id],[RoleName] FROM [jojosInventory].[dbo].[Roles] WHERE IsActive = 1 AND IsDelete = 0");
-                cmd = new SqlCommand(sql, connection);
+                cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     while (reader.Read())
@@ -166,7 +166,7 @@ WHERE [Order].Status = 3 AND [Order].Date BETWEEN '{0}' AND '{1}'
 AND [ORDER].IsDelete = {2} AND Product.IsDeleted = {2}
 GROUP BY Product.Id, Product.Name, Product.SKU, City
 ORDER BY Product.Name, Product.SKU", From, To, deleted);
-                SqlCommand cmd = new SqlCommand(sql, connection);
+                SqlCommand cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();
@@ -199,7 +199,7 @@ LEFT JOIN  RawMaterial
 ON CO.IdRawMaterial = RawMaterial.Id
 GROUP BY Name, Sku, FD
 ORDER BY Name, Sku", From, To);
-                SqlCommand cmd = new SqlCommand(sql, connection);
+                SqlCommand cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();
@@ -234,7 +234,7 @@ LEFT JOIN  Product
 ON CO.IdProduct = Product.Id
 WHERE City LIKE '%{2}%'
 GROUP BY Name, Sku, FD ORDER BY Name, SKU", From,To,City,deleted);
-                SqlCommand cmd = new SqlCommand(sql, connection);
+                SqlCommand cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();
@@ -258,7 +258,7 @@ GROUP BY Name, Sku, FD ORDER BY Name, SKU", From,To,City,deleted);
             {
 
                 string sql = string.Format(@"SELECT Name as Category, Sku as SKU, CurrentAmount AS QtyPlainOnHand FROM RawMaterial WHERE isDelete = 0 ORDER BY Name, Sku");
-                SqlCommand cmd = new SqlCommand(sql, connection);
+                SqlCommand cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();
@@ -283,7 +283,7 @@ GROUP BY Name, Sku, FD ORDER BY Name, SKU", From,To,City,deleted);
             {
                 
                 string sql = string.Format(@"SELECT Id, name as Category, SKU, CITY, StockQuantity as OnHand FROM Product WHERE IsDeleted = 0 ORDER BY name, sku");
-                SqlCommand cmd = new SqlCommand(sql, connection);
+                SqlCommand cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();
@@ -307,10 +307,17 @@ GROUP BY Name, Sku, FD ORDER BY Name, SKU", From,To,City,deleted);
             try
             {
                 
-                string sql = string.Format("INSERT INTO [dbo].[LostRawMaterial] ([IdRawMaterial], [Quantity], [IdUser], [Date], [Comments]) VALUES ({0} ,{1} ,{2} ,'{3}', '{4}')", IdRaw, LostQty, IdUser, dDate, Comments);
+                // Comments es texto libre: concatenado, un solo apóstrofo abortaba este INSERT
+                // después de que el stock ya se había descontado.
+                string sql = "INSERT INTO [dbo].[LostRawMaterial] ([IdRawMaterial], [Quantity], [IdUser], [Date], [Comments]) VALUES (@IdRaw, @Qty, @IdUser, @Date, @Comments)";
 
-                using (SqlCommand cmd = new SqlCommand(sql, connection))
+                using (SqlCommand cmd = NewCommand(sql))
                 {
+                    cmd.Parameters.AddWithValue("@IdRaw", IdRaw);
+                    cmd.Parameters.AddWithValue("@Qty", LostQty);
+                    cmd.Parameters.AddWithValue("@IdUser", IdUser);
+                    cmd.Parameters.AddWithValue("@Date", dDate.ToString("yyyy-MM-dd"));
+                    cmd.Parameters.AddWithValue("@Comments", Comments ?? string.Empty);
                     cmd.ExecuteNonQuery();
                 }
             }
@@ -332,7 +339,7 @@ GROUP BY Name, Sku, FD ORDER BY Name, SKU", From,To,City,deleted);
 
                 string sql = string.Format(@"SELECT LR.Id,RM.Name AS RawMaterialName,U.UserName,LR.Quantity,LR.Date,LR.Comments FROM LostRawMaterial LR JOIN RawMaterial RM ON LR.IdRawMaterial = RM.Id JOIN Users U ON LR.IdUser = U.Id WHERE LR.Date BETWEEN '{0}' AND '{1}' ORDER BY Date;", FromDate,ToDate);
 
-                SqlCommand cmd = new SqlCommand(sql, connection);
+                SqlCommand cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();
@@ -369,7 +376,7 @@ INNER JOIN Product
 ON Product.Id = ManufacturingOrder.IdProduct
 WHERE ManufacturingOrder.Id = {0}", ManufactureOrderId);
 
-                SqlCommand cmd = new SqlCommand(sql, connection);
+                SqlCommand cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();
@@ -407,7 +414,7 @@ WHERE ManufacturingOrder.Id = {0}", ManufactureOrderId);
                 [ORDER].Status < 3  AND[Order].IsDelete = 0 AND OrderItems.IdProduct = {0} AND OrderItems.Status < 3 AND Order_ManufacturingOrder_Mapping.IdOrder IS NULL
                 ", ProductId);
 
-                SqlCommand cmd = new SqlCommand(sql, connection);
+                SqlCommand cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();
@@ -449,7 +456,7 @@ WHERE ManufacturingOrder.Id = {0}", ManufactureOrderId);
                 [ORDER].Status < 3  AND[Order].IsDelete = 0 AND OrderItems.IdProduct = {0} AND OrderItems.Status {2} 3 AND (Order_ManufacturingOrder_Mapping.IdManufacturingOrder IS NULL OR Order_ManufacturingOrder_Mapping.IdManufacturingOrder = {1})
                 ", ProductId,ManufactureId,Symbol);
 
-                SqlCommand cmd = new SqlCommand(sql, connection);
+                SqlCommand cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();
@@ -469,12 +476,12 @@ WHERE ManufacturingOrder.Id = {0}", ManufactureOrderId);
             Base bs = new Base();
             bs.error = false;
             bs.message = "";
-            SqlTransaction transaction = null; // Para una transacción en caso de que sea necesario
+            SqlTransaction? transaction = null; // Para una transacción en caso de que sea necesario
 
             try
             {
                 // Comienza una transacción para garantizar la integridad de los datos                
-                transaction = connection.BeginTransaction();
+                transaction = BeginLocalTransaction();
 
                 // Dividir la cadena en una lista de valores
                 string[] idValues = list.Trim('(', ')').Split(',');                
@@ -482,7 +489,11 @@ WHERE ManufacturingOrder.Id = {0}", ManufactureOrderId);
                 // Construir la cadena de parámetros para SQL
                 string parameterString = string.Join(",", idValues.Select((s, i) => "@id" + i));
 
-                string updateOrderItemsSql = $"UPDATE OrderItems SET Status = 1 FROM OrderItems INNER JOIN ( SELECT omo.IdProduct, omo.IdOrder FROM ManufacturingOrder mo INNER JOIN Order_ManufacturingOrder_Mapping omo ON mo.Id = omo.IdManufacturingOrder WHERE mo.Id IN ({parameterString})) AS Subquery ON OrderItems.IdOrder = Subquery.IdOrder AND OrderItems.IdProduct = Subquery.IdProduct;";
+                // No revertir items ya completados (Status 3): su cantidad ya se descontó de
+                // Product.StockQuantity al finalizar la orden, y nada la restaura. Devolverlos a
+                // Status 1 borra la fila que CustomerOrdersEdit usa como guard contra el doble
+                // descuento, de modo que completar la orden después vuelve a restar el stock.
+                string updateOrderItemsSql = $"UPDATE OrderItems SET Status = 1 FROM OrderItems INNER JOIN ( SELECT omo.IdProduct, omo.IdOrder FROM ManufacturingOrder mo INNER JOIN Order_ManufacturingOrder_Mapping omo ON mo.Id = omo.IdManufacturingOrder WHERE mo.Id IN ({parameterString})) AS Subquery ON OrderItems.IdOrder = Subquery.IdOrder AND OrderItems.IdProduct = Subquery.IdProduct WHERE OrderItems.Status <> 3;";
                 string deleteManufacturingOrderSql = $"DELETE FROM [jojosInventory].[dbo].[Order_ManufacturingOrder_Mapping] WHERE IdManufacturingOrder IN ({parameterString})";
                 string deleteProductDefinitionSql = $"DELETE FROM [jojosInventory].[dbo].[ManufacturingOrder] WHERE Id IN ({parameterString})";
 
@@ -503,7 +514,7 @@ WHERE ManufacturingOrder.Id = {0}", ManufactureOrderId);
                                                        JOIN [jojosInventory].[dbo].[ProductDefinition] PD ON M.IdProduct = PD.IdProduct
                                                        WHERE M.Id IN (" + parameterString + @") AND M.Status IN (2, 3))";
 
-                using (SqlCommand cmdUpdateOrderItems = new SqlCommand(updateOrderItemsSql, connection, transaction))
+                using (SqlCommand cmdUpdateOrderItems = NewCommandIn(updateOrderItemsSql, transaction))
                 {
                     for (int i = 0; i < idValues.Length; i++)
                     {
@@ -513,7 +524,7 @@ WHERE ManufacturingOrder.Id = {0}", ManufactureOrderId);
                 }
 
 
-                using (SqlCommand cmdUpdateRawMaterial = new SqlCommand(updateRawMaterialSql, connection, transaction))
+                using (SqlCommand cmdUpdateRawMaterial = NewCommandIn(updateRawMaterialSql, transaction))
                 {
                     for (int i = 0; i < idValues.Length; i++)
                     {
@@ -523,7 +534,7 @@ WHERE ManufacturingOrder.Id = {0}", ManufactureOrderId);
                 }
 
                 // Elimina los registros relacionados en Order_ManufacturingOrder_Mapping
-                using (SqlCommand cmdDeleteMapping = new SqlCommand(deleteManufacturingOrderSql, connection, transaction))
+                using (SqlCommand cmdDeleteMapping = NewCommandIn(deleteManufacturingOrderSql, transaction))
                 {
                     for (int i = 0; i < idValues.Length; i++)
                     {
@@ -533,7 +544,7 @@ WHERE ManufacturingOrder.Id = {0}", ManufactureOrderId);
                 }
 
                 // Elimina los registros de ManufacturingOrder
-                using (SqlCommand cmdDeleteManufacturingOrder = new SqlCommand(deleteProductDefinitionSql, connection, transaction))
+                using (SqlCommand cmdDeleteManufacturingOrder = NewCommandIn(deleteProductDefinitionSql, transaction))
                 {
                     for (int i = 0; i < idValues.Length; i++)
                     {
@@ -543,21 +554,22 @@ WHERE ManufacturingOrder.Id = {0}", ManufactureOrderId);
                 }
 
                 // Confirmar la transacción
-                transaction.Commit();
+                if (transaction != null) { transaction.Commit(); }
             }
             catch (Exception ex)
             {
-                // Si hay un error, hacer rollback de la transacción
-                if (transaction != null)
-                    transaction.Rollback();
-
                 bs.error = true;
                 bs.message = ex.Message;
+                // Rollback protegido: sin la guarda, si Rollback() lanza (conexión rota o
+                // transacción ya abortada por el servidor) la excepción escapa del catch y llega
+                // sin manejar a la UI, y bs nunca se devuelve.
+                SafeRollback(transaction, bs);
             }
             finally
             {
-                /*if (connection.State == ConnectionState.Open)
-                    connection.Close();*/
+                // Sin Dispose, una transacción que quede viva sobre la conexión compartida hace
+                // fallar todas las llamadas posteriores de la aplicación.
+                if (transaction != null) { transaction.Dispose(); }
             }
 
             return bs;
@@ -571,7 +583,7 @@ WHERE ManufacturingOrder.Id = {0}", ManufactureOrderId);
             try
             {
                 string sql = string.Format("UPDATE [jojosInventory].[dbo].[ManufacturingOrder] SET IsDeleted = 1 WHERE Id in {0}", list);
-                using (SqlCommand cmd = new SqlCommand(sql, connection))
+                using (SqlCommand cmd = NewCommand(sql))
                 {
                     cmd.ExecuteNonQuery();
                 }
@@ -621,7 +633,7 @@ CITY LIKE '%{3}%' AND
 StatusM LIKE '%{4}%' {5}
 ORDER BY MoID DESC", topH, Category, SKU, CITY, StatusM, dates);
 
-                SqlCommand cmd = new SqlCommand(sql, connection);
+                SqlCommand cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();
@@ -646,8 +658,11 @@ ORDER BY MoID DESC", topH, Category, SKU, CITY, StatusM, dates);
             {
                 string sql;
                 sql = string.Format("INSERT INTO ManufacturingOrder VALUES ({0},{1},'{2}',{3}, NULL, {4}, 0);", UserId, ProductId, Date, StatusId, Quantity);
-                sql = sql + " SELECT MAX(Id) as Id FROM ManufacturingOrder;";
-                SqlCommand cmd = new SqlCommand(sql, connection);
+                // SCOPE_IDENTITY() devuelve el id insertado por ESTA conexión y ámbito.
+                // MAX(Id) puede devolver la fila de otro usuario si inserta entre medias,
+                // y ese id se usa después para escribir mapeos y reservas de materia prima.
+                sql = sql + " SELECT CAST(SCOPE_IDENTITY() AS INT) as Id;";
+                SqlCommand cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();
@@ -674,7 +689,7 @@ ORDER BY MoID DESC", topH, Category, SKU, CITY, StatusM, dates);
             {
                 string sql;
                 sql = string.Format("UPDATE [dbo].[ManufacturingOrder] SET [IdUser] = {1}, [Date] = '{2}', [Status] = {3}, {4}, [Quantity] = {5} WHERE Id = {0};", MOrderId, UserId, Date, StatusId, FinishDate, Quantity);
-                SqlCommand cmd = new SqlCommand(sql, connection);
+                SqlCommand cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();
@@ -701,7 +716,7 @@ ORDER BY MoID DESC", topH, Category, SKU, CITY, StatusM, dates);
                 string sql;
                 sql = string.Format("DELETE FROM Order_ManufacturingOrder_Mapping  WHERE IdManufacturingOrder = {0}", ManufactureOrderId);
 
-                using (SqlCommand cmd = new SqlCommand(sql, connection))
+                using (SqlCommand cmd = NewCommand(sql))
                 {
                     cmd.ExecuteNonQuery();
                 }
@@ -724,7 +739,7 @@ ORDER BY MoID DESC", topH, Category, SKU, CITY, StatusM, dates);
                 string sql;
                 sql = string.Format("INSERT INTO Order_ManufacturingOrder_Mapping VALUES({0}, {1}, {2})", IdOrder, ManufactureOrderId, ProductId);
 
-                using (SqlCommand cmd = new SqlCommand(sql, connection))
+                using (SqlCommand cmd = NewCommand(sql))
                 {
                     cmd.ExecuteNonQuery();                    
                 }                
@@ -764,13 +779,19 @@ ORDER BY MoID DESC", topH, Category, SKU, CITY, StatusM, dates);
 
 
                 default:
-                    break;
+                    // Un status no soportado dejaba sql vacío: ExecuteNonQuery lanzaba, el error se
+                    // perdía, y la orden quedaba en ese status con la reserva sin ajustar. Al
+                    // reabrirla, la cantidad original leída de la BD ya era la nueva, así que
+                    // cancelarla liberaba más de lo reservado. Ahora se reporta explícitamente.
+                    bs.error = true;
+                    bs.message = string.Format("Unsupported manufacturing order status '{0}'. Raw material was not adjusted.", action);
+                    return bs;
             }
 
             try
             {
-                
-                using (SqlCommand cmd = new SqlCommand(sql, connection))
+
+                using (SqlCommand cmd = NewCommand(sql))
                 {
                     cmd.ExecuteNonQuery();
                 }
@@ -793,7 +814,7 @@ ORDER BY MoID DESC", topH, Category, SKU, CITY, StatusM, dates);
             {
                 string sql;
                 sql = string.Format("UPDATE RawMaterial SET AmountLocked = AmountLocked + {0} WHERE Id = {1}", Valor, IdRaw);
-                using (SqlCommand cmd = new SqlCommand(sql, connection))
+                using (SqlCommand cmd = NewCommand(sql))
                 {
                     cmd.ExecuteNonQuery();
                 }
@@ -814,7 +835,7 @@ ORDER BY MoID DESC", topH, Category, SKU, CITY, StatusM, dates);
             {
                 string sql;
                 sql = string.Format("UPDATE OrderItems SET Status = 2 WHERE IdOrder = {0} AND IdProduct = {1};", OrderId, ProdcutId);
-                using (SqlCommand cmd = new SqlCommand(sql, connection))
+                using (SqlCommand cmd = NewCommand(sql))
                 {
                     cmd.ExecuteNonQuery();
                 }
@@ -835,7 +856,7 @@ ORDER BY MoID DESC", topH, Category, SKU, CITY, StatusM, dates);
             {
                 string sql;
                 sql = string.Format("UPDATE OrderItems SET Status = {1} WHERE Id = {0};", OrderItemId, UpdateTo);
-                using (SqlCommand cmd = new SqlCommand(sql, connection))
+                using (SqlCommand cmd = NewCommand(sql))
                 {
                     cmd.ExecuteNonQuery();
                 }
@@ -867,7 +888,7 @@ RawMaterial
 ON RawMaterial.Id = ProductDefinition.IdRawMaterial
 WHERE Product.Id = {0}
 ", ProductId);
-                SqlCommand cmd = new SqlCommand(sql, connection);
+                SqlCommand cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();
@@ -909,7 +930,7 @@ LEFT JOIN
 OrderItems
 ON OrderItems.IdOrder = [Order].Id AND OrderItems.IdProduct = Product.Id
 ", ProductId, OrderID);
-                SqlCommand cmd = new SqlCommand(sql, connection);
+                SqlCommand cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();
@@ -933,10 +954,17 @@ ON OrderItems.IdOrder = [Order].Id AND OrderItems.IdProduct = Product.Id
             bs.error = false;
             bs.message = "";
 
+            SqlTransaction? transaction = null;
             try
             {
+                // Todo el bloque tiene que ser atómico: el DELETE de abajo borra las líneas de la
+                // orden para reinsertarlas, así que un fallo posterior (por ejemplo un apóstrofo
+                // en Comments) las perdía definitivamente, y el descuento de stock podía haberse
+                // aplicado a unos productos y a otros no.
+                transaction = BeginLocalTransaction();
+
                 string deleteQuery = "DELETE FROM OrderItems WHERE Status <> 3 AND IdOrder = " + OrderId + ";";
-                using (SqlCommand cmd = new SqlCommand(deleteQuery, connection))
+                using (SqlCommand cmd = NewCommandIn(deleteQuery, transaction))
                 {
                     cmd.ExecuteNonQuery();
                 }
@@ -957,7 +985,7 @@ ON OrderItems.IdOrder = [Order].Id AND OrderItems.IdProduct = Product.Id
                         if (status != "3")
                         {
                             string insertQuery = string.Format("INSERT INTO OrderItems (IdOrder, IdProduct, Quantity, Status) VALUES ({0}, {1}, {2}, {3});", OrderId, productId, quantity, status);
-                            using (SqlCommand cmdInsert = new SqlCommand(insertQuery, connection))
+                            using (SqlCommand cmdInsert = NewCommandIn(insertQuery, transaction))
                             {
                                 cmdInsert.ExecuteNonQuery();
                             }
@@ -966,20 +994,20 @@ ON OrderItems.IdOrder = [Order].Id AND OrderItems.IdProduct = Product.Id
                         {
                             // Verificar si el OrderItem completado ya existe en la base de datos
                             string checkCompletedItemQuery = string.Format("SELECT COUNT(*) FROM OrderItems WHERE IdOrder = {0} AND IdProduct = {1} AND Status = 3;", OrderId, productId);
-                            using (SqlCommand cmdCheckCompletedItem = new SqlCommand(checkCompletedItemQuery, connection))
+                            using (SqlCommand cmdCheckCompletedItem = NewCommandIn(checkCompletedItemQuery, transaction))
                             {
                                 int existingCount = (int)cmdCheckCompletedItem.ExecuteScalar();
                                 if (existingCount == 0)
                                 {
                                     // Si no existe, entonces descontar del stock de Product y hacer el insert
                                     string updateProductQuery = string.Format("UPDATE Product SET StockQuantity = StockQuantity - {0} WHERE Id = {1};", quantity, productId);
-                                    using (SqlCommand cmdUpdateProduct = new SqlCommand(updateProductQuery, connection))
+                                    using (SqlCommand cmdUpdateProduct = NewCommandIn(updateProductQuery, transaction))
                                     {
                                         cmdUpdateProduct.ExecuteNonQuery();
                                     }
 
                                     string insertCompletedQuery = string.Format("INSERT INTO OrderItems (IdOrder, IdProduct, Quantity, Status) VALUES ({0}, {1}, {2}, 3);", OrderId, productId, quantity);
-                                    using (SqlCommand cmdInsertCompleted = new SqlCommand(insertCompletedQuery, connection))
+                                    using (SqlCommand cmdInsertCompleted = NewCommandIn(insertCompletedQuery, transaction))
                                     {
                                         cmdInsertCompleted.ExecuteNonQuery();
                                     }
@@ -992,19 +1020,35 @@ ON OrderItems.IdOrder = [Order].Id AND OrderItems.IdProduct = Product.Id
                 // Actualizar la orden si es necesario
                 if (!string.IsNullOrEmpty(ExternalId) || !string.IsNullOrEmpty(Date) || !string.IsNullOrEmpty(StatusId) || !string.IsNullOrEmpty(Comments) || !string.IsNullOrEmpty(UserId) || !string.IsNullOrEmpty(CustomerId))
                 {
-                    string updateOrderQuery = string.Format("UPDATE [Order] SET ExternalId = '{0}', Date = '{1}', Status = {2}, Comments = '{3}', IdUser = {4}, CustomerId = '{5}' WHERE Id = {6};", ExternalId, Date, StatusId, Comments, UserId, CustomerId, OrderId);
-                    using (SqlCommand cmdUpdateOrder = new SqlCommand(updateOrderQuery, connection))
+                    // ExternalId y Comments son texto libre: concatenados, un apóstrofo abortaba
+                    // este UPDATE después de que las líneas de la orden ya se habían borrado y
+                    // reinsertado, y de que el stock ya se había descontado.
+                    string updateOrderQuery = "UPDATE [Order] SET ExternalId = @ExternalId, Date = @Date, Status = @Status, Comments = @Comments, IdUser = @IdUser, CustomerId = @CustomerId WHERE Id = @OrderId;";
+                    using (SqlCommand cmdUpdateOrder = NewCommandIn(updateOrderQuery, transaction))
                     {
+                        cmdUpdateOrder.Parameters.AddWithValue("@ExternalId", ExternalId ?? string.Empty);
+                        cmdUpdateOrder.Parameters.AddWithValue("@Date", Date);
+                        cmdUpdateOrder.Parameters.AddWithValue("@Status", StatusId);
+                        cmdUpdateOrder.Parameters.AddWithValue("@Comments", Comments ?? string.Empty);
+                        cmdUpdateOrder.Parameters.AddWithValue("@IdUser", UserId);
+                        cmdUpdateOrder.Parameters.AddWithValue("@CustomerId", CustomerId);
+                        cmdUpdateOrder.Parameters.AddWithValue("@OrderId", OrderId);
                         cmdUpdateOrder.ExecuteNonQuery();
                     }
                 }
 
+                if (transaction != null) { transaction.Commit(); }
                 bs.message = "Operación exitosa";
             }
             catch (Exception ex)
             {
                 bs.error = true;
                 bs.message = ex.Message;
+                SafeRollback(transaction, bs);
+            }
+            finally
+            {
+                if (transaction != null) { transaction.Dispose(); }
             }
 
             return bs;
@@ -1030,7 +1074,7 @@ ON OrderItems.IdOrder = [Order].Id AND OrderItems.IdProduct = Product.Id
 ) AS Co  WHERE IsDeleted = 0
 ORDER BY StatusId DESC
 ", id);
-                SqlCommand cmd = new SqlCommand(sql, connection);
+                SqlCommand cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();
@@ -1054,7 +1098,7 @@ ORDER BY StatusId DESC
             try
             {
                 string sql = string.Format("SELECT * FROM [jojosInventory].[dbo].[Order] WHERE IsDelete = 0 AND Id = " + id);
-                SqlCommand cmd = new SqlCommand(sql, connection);
+                SqlCommand cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();
@@ -1080,9 +1124,10 @@ ORDER BY StatusId DESC
             {
                 string sql;
                 sql = string.Format("INSERT INTO [Order] VALUES ({0},'{1}','{2}',0,'{3}',{4},NULL,'{5}','{6}');", CustomerId, OrderNumber, ExternalId, Date, StatusId, Comments, UserId);
-                sql = sql + " SELECT MAX(Id) as Id FROM [Order];";
+                // Ver nota en ManufactureOrderCreate: MAX(Id) es una lectura de identidad insegura.
+                sql = sql + " SELECT CAST(SCOPE_IDENTITY() AS INT) as Id;";
                 
-                /*using (SqlCommand cmd = new SqlCommand(sql, connection))
+                /*using (SqlCommand cmd = NewCommand(sql))
                 {
                     object result = cmd.ExecuteScalar();
                     if (result != null)
@@ -1091,7 +1136,7 @@ ORDER BY StatusId DESC
                     }
                 }*/
                 //****************
-                SqlCommand cmd = new SqlCommand(sql, connection);
+                SqlCommand cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();
@@ -1123,7 +1168,7 @@ ORDER BY StatusId DESC
             try
             {
                 string sql = string.Format("UPDATE [jojosInventory].[dbo].[Order] SET IsDelete = 1 WHERE Id in {0}", list);
-                using (SqlCommand cmd = new SqlCommand(sql, connection))
+                using (SqlCommand cmd = NewCommand(sql))
                 {
                     cmd.ExecuteNonQuery();
                 }
@@ -1156,7 +1201,7 @@ ORDER BY StatusId DESC
 
 
                 sql = sql + " ORDER BY [Order].Id DESC";
-                SqlCommand cmd = new SqlCommand(sql, connection);
+                SqlCommand cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();
@@ -1180,10 +1225,16 @@ ORDER BY StatusId DESC
             try
             {
 
-                string sql = string.Format("INSERT INTO [dbo].[LostProducts] ([IdProduct], [Quantity], [IdUser], [Date], [Comments]) VALUES ({0} ,{1} ,{2} ,'{3}', '{4}')", IdProduct, LostQty, IdUser, dDate, Comments);
+                // Comments es texto libre: ver la nota en LostBaseMaterialAdd.
+                string sql = "INSERT INTO [dbo].[LostProducts] ([IdProduct], [Quantity], [IdUser], [Date], [Comments]) VALUES (@IdProduct, @Qty, @IdUser, @Date, @Comments)";
 
-                using (SqlCommand cmd = new SqlCommand(sql, connection))
+                using (SqlCommand cmd = NewCommand(sql))
                 {
+                    cmd.Parameters.AddWithValue("@IdProduct", IdProduct);
+                    cmd.Parameters.AddWithValue("@Qty", LostQty);
+                    cmd.Parameters.AddWithValue("@IdUser", IdUser);
+                    cmd.Parameters.AddWithValue("@Date", dDate.ToString("yyyy-MM-dd"));
+                    cmd.Parameters.AddWithValue("@Comments", Comments ?? string.Empty);
                     cmd.ExecuteNonQuery();
                 }
             }
@@ -1205,7 +1256,7 @@ ORDER BY StatusId DESC
 
                 string sql = string.Format(@"SELECT LP.Id AS LostProductId, P.Name AS ProductName, U.UserName, LP.Quantity, LP.Date, LP.Comments FROM LostProducts LP JOIN Users U ON LP.IdUser = U.Id JOIN Product P ON LP.IdProduct = P.Id WHERE LP.Date BETWEEN '{0}' AND '{1}' ORDER BY Date;", FromDate, ToDate);
 
-                SqlCommand cmd = new SqlCommand(sql, connection);
+                SqlCommand cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();
@@ -1231,7 +1282,7 @@ ORDER BY StatusId DESC
             {
                 string sql;
                 sql = string.Format("UPDATE Product SET StockQuantity = StockQuantity {2} {1} WHERE Id ={0};", id, value, symbol);
-                using (SqlCommand cmd = new SqlCommand(sql, connection))
+                using (SqlCommand cmd = NewCommand(sql))
                 {
                     cmd.ExecuteNonQuery();
                 }
@@ -1245,15 +1296,27 @@ ORDER BY StatusId DESC
             return bs;
         }
 
-        public Base PrintedProductsEdit(int id, string name, string sku, string shortDescription, string fullDescription, string qty, string city,string lista)
+        /// <param name="updateQty">
+        /// Escribir StockQuantity en valor absoluto. Pasar false cuando el usuario no tocó la
+        /// cantidad: este método se invoca en cada cambio de la lista de materiales, y reescribir
+        /// el stock leído al abrir la pantalla revierte los movimientos ocurridos mientras tanto.
+        /// </param>
+        public Base PrintedProductsEdit(int id, string name, string sku, string shortDescription, string fullDescription, string qty, string city,string lista, bool updateQty = true)
         {
             Base bs = new Base();
             bs.error = false;
             bs.message = "";
+            SqlTransaction? transaction = null;
             try
             {
+                // Las tres sentencias tienen que ir juntas: concatenarlas en un batch NO es una
+                // transacción, así que un fallo en el INSERT dejaba el UPDATE y el DELETE
+                // aplicados, es decir el producto sin su lista de materiales.
+                transaction = BeginLocalTransaction();
+
+                string qtyClause = updateQty ? string.Format(", StockQuantity = {0}", qty) : string.Empty;
                 string sql;
-                sql = string.Format("UPDATE Product SET Name ='{0}', Sku='{1}', ShortDescription = '{2}', FullDescription = '{3}', StockQuantity = {4}, City = '{5}'  WHERE Id ={6};",name,sku,shortDescription,fullDescription,qty,city,id);
+                sql = string.Format("UPDATE Product SET Name ='{0}', Sku='{1}', ShortDescription = '{2}', FullDescription = '{3}'{4}, City = '{5}'  WHERE Id ={6};",name,sku,shortDescription,fullDescription,qtyClause,city,id);
 
                 string sql2;
                 sql2 = " DELETE FROM ProductDefinition WHERE IdProduct = " + id + ";";
@@ -1262,16 +1325,22 @@ ORDER BY StatusId DESC
 
                 sql = sql + sql2 + sql3;
 
-                using (SqlCommand cmd = new SqlCommand(sql, connection))
+                using (SqlCommand cmd = NewCommandIn(sql, transaction))
                 {
                     cmd.ExecuteNonQuery();
                 }
+
+                if (transaction != null) { transaction.Commit(); }
             }
             catch (Exception ex)
             {
                 bs.error = true;
                 bs.message = ex.Message;
-                //Console.WriteLine(ex.Message);
+                SafeRollback(transaction, bs);
+            }
+            finally
+            {
+                if (transaction != null) { transaction.Dispose(); }
             }
             return bs;
         }
@@ -1294,7 +1363,7 @@ ORDER BY StatusId DESC
                     sql = string.Format("INSERT INTO [jojosInventory].[dbo].[Product] VALUES ('{0}','{1}','{2}','{3}', {4}, NULL,'{5}', NULL, NULL, NULL, NULL, NULL,0); SELECT SCOPE_IDENTITY();", name, sku, shortD, description, qty, city);
                 }
 
-                using (SqlCommand cmd = new SqlCommand(sql, connection))
+                using (SqlCommand cmd = NewCommand(sql))
                 {                    
                     object result = cmd.ExecuteScalar();
                     if (result != null)
@@ -1320,7 +1389,7 @@ ORDER BY StatusId DESC
             try
             {
                 string sql = string.Format("UPDATE [jojosInventory].[dbo].[Product] SET IsDeleted = 1 WHERE Id in {0}", list);
-                using (SqlCommand cmd = new SqlCommand(sql, connection))
+                using (SqlCommand cmd = NewCommand(sql))
                 {
                     cmd.ExecuteNonQuery();
                 }
@@ -1341,7 +1410,7 @@ ORDER BY StatusId DESC
             try
             {
                 string sql = string.Format("SELECT RawSMaterial.Id as RawId, RawSMaterial.Name, RawSMaterial.Sku, COALESCE(ProductDefinition.Quantity, 0) AS Quantity, CASE WHEN ProductDefinition.Quantity > 0 THEN 'True' ELSE 'False' END as Required FROM (Select * FROM RawMaterial WHERE isDelete = 0) as RawsMaterial LEFT JOIN ProductDefinition ON RawSMaterial.Id = ProductDefinition.IdRawMaterial AND ProductDefinition.IdProduct = " + id);
-                SqlCommand cmd = new SqlCommand(sql, connection);
+                SqlCommand cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();
@@ -1364,7 +1433,7 @@ ORDER BY StatusId DESC
             try
             {
                 string sql = string.Format("SELECT * FROM [jojosInventory].[dbo].[Product] WHERE IsDeleted = 0 AND Id = " + id);
-                SqlCommand cmd = new SqlCommand(sql, connection);
+                SqlCommand cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();
@@ -1393,7 +1462,7 @@ ORDER BY StatusId DESC
                 if (!String.IsNullOrEmpty(city)) { sql = sql + " AND City like '%" + city + "%'"; }
                 if (!String.IsNullOrEmpty(description)) { sql = sql + " AND FullDescription like '%" + description + "%'"; }
 
-                SqlCommand cmd = new SqlCommand(sql, connection);
+                SqlCommand cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();
@@ -1409,25 +1478,58 @@ ORDER BY StatusId DESC
             return bs;
         }
         //********** Base material Queries **********************************************
-        public Base BaseMaterialEdit(int Id, string name, string sku, DateOnly? dueDate, string qty)
+
+        /// <summary>
+        /// Aplica un delta relativo a RawMaterial.CurrentAmount. Equivalente para materia prima
+        /// de PrintedProductsIncreaseOrdecrease. Usar esto en vez de BaseMaterialEdit para
+        /// mover stock: la aritmética la resuelve SQL, así que no se pisan cambios concurrentes.
+        /// </summary>
+        public Base BaseMaterialIncreaseOrdecrease(int id, string value, string symbol)
         {
             Base bs = new Base();
             bs.error = false;
             bs.message = "";
             try
             {
+                string sql = string.Format("UPDATE RawMaterial SET CurrentAmount = CurrentAmount {2} {1} WHERE Id = {0};", id, value, symbol);
+                using (SqlCommand cmd = NewCommand(sql))
+                {
+                    cmd.ExecuteNonQuery();
+                }
+            }
+            catch (Exception ex)
+            {
+                bs.error = true;
+                bs.message = ex.Message;
+            }
+            return bs;
+        }
+
+        /// <param name="updateQty">
+        /// Escribir CurrentAmount en valor absoluto. Pasar false cuando el usuario no tocó la
+        /// cantidad: si no, guardar cualquier otro campo revierte los movimientos de stock
+        /// ocurridos desde que se abrió el formulario. Para mover stock usar
+        /// BaseMaterialIncreaseOrdecrease, que aplica el delta en SQL.
+        /// </param>
+        public Base BaseMaterialEdit(int Id, string name, string sku, DateOnly? dueDate, string qty, bool updateQty = true)
+        {
+            Base bs = new Base();
+            bs.error = false;
+            bs.message = "";
+            try
+            {
+                string qtyClause = updateQty ? string.Format(", CurrentAmount = {0}", qty) : string.Empty;
                 string sql;
                 if (dueDate == null)
                 {
-                    sql = string.Format("UPDATE [jojosInventory].[dbo].[RawMaterial] SET Name = '{0}', Sku = '{1}', DueDate = null, CurrentAmount = {2} WHERE Id = {3}", name, sku, qty, Id);
+                    sql = string.Format("UPDATE [jojosInventory].[dbo].[RawMaterial] SET Name = '{0}', Sku = '{1}', DueDate = null{2} WHERE Id = {3}", name, sku, qtyClause, Id);
                 }
                 else
                 {
-                    string dd = dueDate.Value.Year.ToString() + "-" + dueDate.Value.Month.ToString() + "-" + dueDate.Value.Day.ToString();
-                    sql = string.Format("UPDATE [jojosInventory].[dbo].[RawMaterial] SET Name = '{0}', Sku = '{1}', DueDate = '{2}', CurrentAmount = {3} WHERE Id = {4}", name, sku, dueDate.Value, qty, Id);
+                    sql = string.Format("UPDATE [jojosInventory].[dbo].[RawMaterial] SET Name = '{0}', Sku = '{1}', DueDate = '{2}'{3} WHERE Id = {4}", name, sku, dueDate.Value, qtyClause, Id);
                 }
 
-                using (SqlCommand cmd = new SqlCommand(sql, connection))
+                using (SqlCommand cmd = NewCommand(sql))
                 {
                     cmd.ExecuteNonQuery();
                 }
@@ -1456,7 +1558,7 @@ ORDER BY StatusId DESC
                     sql = string.Format("INSERT INTO [jojosInventory].[dbo].[RawMaterial] VALUES ('{0}','{1}','{2}',{3},0,0)", name, sku, dueDate.Value, qty);
                 }
                 
-                using (SqlCommand cmd = new SqlCommand(sql, connection))
+                using (SqlCommand cmd = NewCommand(sql))
                 {
                     cmd.ExecuteNonQuery();
                 }
@@ -1477,7 +1579,7 @@ ORDER BY StatusId DESC
             try
             {
                 string sql = string.Format("UPDATE [jojosInventory].[dbo].[RawMaterial] SET IsDelete = 1 WHERE Id in {0}",list);
-                using (SqlCommand cmd = new SqlCommand(sql, connection))
+                using (SqlCommand cmd = NewCommand(sql))
                 {
                     cmd.ExecuteNonQuery();
                 }                
@@ -1502,7 +1604,7 @@ ORDER BY StatusId DESC
                 if (!(Duedate == null)) { sql = sql + " AND Duedate = '" + Duedate.Value + "'"; }
                 if (!String.IsNullOrEmpty(SKU)) { sql = sql + " AND Sku like '%" + SKU + "%'"; }
 
-                SqlCommand cmd = new SqlCommand(sql, connection);
+                SqlCommand cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();
@@ -1529,7 +1631,7 @@ ORDER BY StatusId DESC
             {
                 string sql = string.Format(@"SELECT *  FROM [jojosInventory].[dbo].[Customers] WHERE Id = {0}", id);
 
-                SqlCommand cmd = new SqlCommand(sql, connection);
+                SqlCommand cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();
@@ -1558,7 +1660,7 @@ ORDER BY StatusId DESC
                 if (!String.IsNullOrEmpty(email)) { sql = sql + " AND Email like '%" + email + "%'"; }
                 if (!String.IsNullOrEmpty(city)) { sql = sql + " AND City like '%" + city + "%'"; }
 
-                SqlCommand cmd = new SqlCommand(sql, connection);
+                SqlCommand cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();
@@ -1584,7 +1686,7 @@ ORDER BY StatusId DESC
             try
             {
                 string sql = string.Format("UPDATE [jojosInventory].[dbo].[Customers] SET IsDelete = 1 WHERE Id in {0}", list);
-                using (SqlCommand cmd = new SqlCommand(sql, connection))
+                using (SqlCommand cmd = NewCommand(sql))
                 {
                     cmd.ExecuteNonQuery();
                 }
@@ -1601,7 +1703,7 @@ ORDER BY StatusId DESC
             try
             {
                 string sql = string.Format("UPDATE [jojosInventory].[dbo].[Customers] SET store ='{0}', Email = '{1}', City = '{3}' WHERE id = {2};", store, Email, id, city);
-                using (SqlCommand cmd = new SqlCommand(sql, connection))
+                using (SqlCommand cmd = NewCommand(sql))
                 {
                     cmd.ExecuteNonQuery();
                 }                
@@ -1623,12 +1725,15 @@ ORDER BY StatusId DESC
             bs.error = false;
             bs.message = "Ok";
 
-            SqlTransaction transaction = connection.BeginTransaction();
-
+            // BeginTransaction dentro del try: si la conexión está cerrada o ya tiene una
+            // transacción pendiente, lanza, y fuera del try esa excepción escapaba sin manejo.
+            SqlTransaction? transaction = null;
             try
             {
+                transaction = BeginLocalTransaction();
+
                 string sqlUser = "INSERT INTO [dbo].[Customers] ([store],[Email], [IsDelete], [City]) VALUES (@store, @Email, 0, @City);";
-                using (SqlCommand cmdUser = new SqlCommand(sqlUser, connection, transaction))
+                using (SqlCommand cmdUser = NewCommandIn(sqlUser, transaction))
                 {
                     cmdUser.Parameters.AddWithValue("@store", store);
                     cmdUser.Parameters.AddWithValue("@Email", email);
@@ -1636,17 +1741,19 @@ ORDER BY StatusId DESC
                     cmdUser.ExecuteNonQuery();
                 }
 
-                transaction.Commit();
-                return bs;
+                if (transaction != null) { transaction.Commit(); }
             }
             catch (Exception ex)
             {
                 bs.error = true;
                 bs.message = ex.Message;
-                transaction.Rollback();
-                return bs;
+                SafeRollback(transaction, bs);
             }
-
+            finally
+            {
+                if (transaction != null) { transaction.Dispose(); }
+            }
+            return bs;
         }
 
         //********** Users Queries **********************************************
@@ -1665,7 +1772,7 @@ INNER JOIN
 Roles ON Roles.Id = User_Role_Mapping.IdRole) AS CO WHERE UserId = {0}
 ",id);
 
-                SqlCommand cmd = new SqlCommand(sql, connection);
+                SqlCommand cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();
@@ -1693,7 +1800,7 @@ Roles ON Roles.Id = User_Role_Mapping.IdRole) AS CO WHERE UserId = {0}
                 if (!String.IsNullOrEmpty(username)) { sql = sql + " AND Username like '%" + username + "%'"; }
                 if (!String.IsNullOrEmpty(email)) { sql = sql + " AND Email like '%" + email + "%'"; }
 
-                SqlCommand cmd = new SqlCommand(sql, connection);
+                SqlCommand cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();
@@ -1719,7 +1826,7 @@ Roles ON Roles.Id = User_Role_Mapping.IdRole) AS CO WHERE UserId = {0}
             try
             {
                 string sql = string.Format("UPDATE [jojosInventory].[dbo].[Users] SET IsDelete = 1 WHERE Id in {0}", list);
-                using (SqlCommand cmd = new SqlCommand(sql, connection))
+                using (SqlCommand cmd = NewCommand(sql))
                 {
                     cmd.ExecuteNonQuery();
                 }
@@ -1738,7 +1845,7 @@ Roles ON Roles.Id = User_Role_Mapping.IdRole) AS CO WHERE UserId = {0}
                 string sql = string.Format("UPDATE [jojosInventory].[dbo].[Users] SET UserName ='{0}', Email = '{1}', IsActive = {2} WHERE id = {3};", UserName, Email, IsActive, id);
                 string sql2 = string.Format(" UPDATE User_Role_Mapping SET IdRole = {0} WHERE IdUser = {1};", RoleId, id);
                 sql = sql + sql2;                
-                using (SqlCommand cmd = new SqlCommand(sql, connection))
+                using (SqlCommand cmd = NewCommand(sql))
                 {
                     cmd.ExecuteNonQuery();
                 }
@@ -1760,46 +1867,47 @@ Roles ON Roles.Id = User_Role_Mapping.IdRole) AS CO WHERE UserId = {0}
             bs.error = false;
             bs.message = "Ok";
 
-            SqlTransaction transaction = connection.BeginTransaction();
-
+            // BeginTransaction dentro del try: ver la nota en CustomerAdd.
+            SqlTransaction? transaction = null;
             try
             {
-                string sqlUser = "INSERT INTO [dbo].[Users] ([UserName],[Password],[Email],[IsActive],[IsDelete],[ResetPasswordRequired],[code]) VALUES (@UserName, @Password, @Email, @IsActive, 0, 0, '');";
-                using (SqlCommand cmdUser = new SqlCommand(sqlUser, connection, transaction))
+                transaction = BeginLocalTransaction();
+
+                // SCOPE_IDENTITY() tiene que leerse en el MISMO batch que el INSERT: es por
+                // ámbito, y un SqlCommand aparte es otro ámbito (devolvería NULL). Antes esto
+                // usaba MAX(Id), que bajo concurrencia puede devolver el usuario de otra sesión.
+                string sqlUser = "INSERT INTO [dbo].[Users] ([UserName],[Password],[Email],[IsActive],[IsDelete],[ResetPasswordRequired],[code]) VALUES (@UserName, @Password, @Email, @IsActive, 0, 0, ''); SELECT CAST(SCOPE_IDENTITY() AS INT);";
+                int newUserId;
+                using (SqlCommand cmdUser = NewCommandIn(sqlUser, transaction))
                 {
                     cmdUser.Parameters.AddWithValue("@UserName", userName);
                     cmdUser.Parameters.AddWithValue("@Password", password);
                     cmdUser.Parameters.AddWithValue("@Email", email);
                     cmdUser.Parameters.AddWithValue("@IsActive", isActive ? 1 : 0);
-                    cmdUser.ExecuteNonQuery();
-                }
-
-                string sqlIdentity = "SELECT MAX(Id) as ID FROM Users;";
-                int newUserId;
-                using (SqlCommand cmdIdentity = new SqlCommand(sqlIdentity, connection, transaction))
-                {
-                    newUserId = Convert.ToInt32(cmdIdentity.ExecuteScalar());
+                    newUserId = Convert.ToInt32(cmdUser.ExecuteScalar());
                 }
 
                 string sqlRoleMapping = "INSERT INTO [dbo].[User_Role_Mapping] ([IdUser],[IdRole]) VALUES (@NewUserID, @RoleId);";
-                using (SqlCommand cmdRoleMapping = new SqlCommand(sqlRoleMapping, connection, transaction))
+                using (SqlCommand cmdRoleMapping = NewCommandIn(sqlRoleMapping, transaction))
                 {
                     cmdRoleMapping.Parameters.AddWithValue("@NewUserID", newUserId);
                     cmdRoleMapping.Parameters.AddWithValue("@RoleId", roleId);
                     cmdRoleMapping.ExecuteNonQuery();
                 }
 
-                transaction.Commit();
-                return bs;
+                if (transaction != null) { transaction.Commit(); }
             }
             catch (Exception ex)
             {
                 bs.error = true;
                 bs.message =ex.Message;
-                transaction.Rollback();                
-                return bs;
+                SafeRollback(transaction, bs);
             }
-            
+            finally
+            {
+                if (transaction != null) { transaction.Dispose(); }
+            }
+            return bs;
         }
         //********** Categories and cities Queries **********************************************
         public Base CityAdd(string city)
@@ -1810,7 +1918,7 @@ Roles ON Roles.Id = User_Role_Mapping.IdRole) AS CO WHERE UserId = {0}
             try
             {
                 string sql = string.Format("INSERT INTO [jojosInventory].[dbo].[Cities] VALUES('{0}')", city);
-                using (SqlCommand cmd = new SqlCommand(sql, connection))
+                using (SqlCommand cmd = NewCommand(sql))
                 {
                     cmd.ExecuteNonQuery();
                 }
@@ -1830,7 +1938,7 @@ Roles ON Roles.Id = User_Role_Mapping.IdRole) AS CO WHERE UserId = {0}
             try
             {
                 string sql = string.Format("DELETE FROM [jojosInventory].[dbo].[Cities] WHERE Id in {0}", list);
-                using (SqlCommand cmd = new SqlCommand(sql, connection))
+                using (SqlCommand cmd = NewCommand(sql))
                 {
                     cmd.ExecuteNonQuery();
                 }
@@ -1854,7 +1962,7 @@ Roles ON Roles.Id = User_Role_Mapping.IdRole) AS CO WHERE UserId = {0}
                 if (!String.IsNullOrEmpty(city)) { sql = sql + " AND name like '%" + city + "%'"; }
 
 
-                SqlCommand cmd = new SqlCommand(sql, connection);
+                SqlCommand cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();
@@ -1878,7 +1986,7 @@ Roles ON Roles.Id = User_Role_Mapping.IdRole) AS CO WHERE UserId = {0}
             try
             {
                 string sql = string.Format("INSERT INTO [jojosInventory].[dbo].[RawCategories] VALUES('{0}','{1}')", category,sku);
-                using (SqlCommand cmd = new SqlCommand(sql, connection))
+                using (SqlCommand cmd = NewCommand(sql))
                 {
                     cmd.ExecuteNonQuery();
                 }
@@ -1898,7 +2006,7 @@ Roles ON Roles.Id = User_Role_Mapping.IdRole) AS CO WHERE UserId = {0}
             try
             {
                 string sql = string.Format("DELETE FROM [jojosInventory].[dbo].[RawCategories] WHERE Id in {0}", list);
-                using (SqlCommand cmd = new SqlCommand(sql, connection))
+                using (SqlCommand cmd = NewCommand(sql))
                 {
                     cmd.ExecuteNonQuery();
                 }
@@ -1922,7 +2030,7 @@ Roles ON Roles.Id = User_Role_Mapping.IdRole) AS CO WHERE UserId = {0}
                 if (!String.IsNullOrEmpty(category)) { sql = sql + " AND category like '%" + category + "%'"; }
                 if (!String.IsNullOrEmpty(sku)) { sql = sql + " AND sku like '%" + sku + "%'"; }
 
-                SqlCommand cmd = new SqlCommand(sql, connection);
+                SqlCommand cmd = NewCommand(sql);
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();
@@ -1946,7 +2054,7 @@ Roles ON Roles.Id = User_Role_Mapping.IdRole) AS CO WHERE UserId = {0}
             try
             {                
                 string sql = string.Format("UPDATE [jojosInventory].[dbo].[Users] SET UserName ='{0}', Email = '{1}' WHERE id = {2}", UserName, Email, id);
-                using (SqlCommand cmd = new SqlCommand(sql, connection))
+                using (SqlCommand cmd = NewCommand(sql))
                 {
                     cmd.ExecuteNonQuery();
                 }
@@ -1968,7 +2076,7 @@ Roles ON Roles.Id = User_Role_Mapping.IdRole) AS CO WHERE UserId = {0}
             {
                 password = UtilityClass.CreateMD5(password);
                 string sql = string.Format("UPDATE [jojosInventory].[dbo].[Users] SET Password ='{0}', ResetPasswordRequired = 0 WHERE id = {1}", password, id);
-                using (SqlCommand cmd = new SqlCommand(sql, connection))
+                using (SqlCommand cmd = NewCommand(sql))
                 {
                     cmd.ExecuteNonQuery();
                 }
@@ -1988,7 +2096,7 @@ Roles ON Roles.Id = User_Role_Mapping.IdRole) AS CO WHERE UserId = {0}
         {
             string id = "0";
             string query = string.Format("SELECT *  FROM [jojosInventory].[dbo].[Users] WHERE IsActive = 1 AND IsDelete = 0 AND email = '{0}' AND code = '{1}'", email, code);
-            SqlCommand command = new SqlCommand(query, connection);
+            SqlCommand command = NewCommand(query);
 
             try
             {
@@ -2012,7 +2120,7 @@ Roles ON Roles.Id = User_Role_Mapping.IdRole) AS CO WHERE UserId = {0}
         {
             string id = "0"; 
             string query = string.Format("SELECT id FROM [jojosInventory].[dbo].[Users] WHERE IsActive = 1 AND IsDelete = 0 AND email = '{0}'", email);
-            SqlCommand command = new SqlCommand(query, connection);
+            SqlCommand command = NewCommand(query);
             
             try
             {
@@ -2026,7 +2134,7 @@ Roles ON Roles.Id = User_Role_Mapping.IdRole) AS CO WHERE UserId = {0}
                     if (id == "0") return false;
                 }
                 string sql = string.Format("UPDATE [jojosInventory].[dbo].[Users] SET code ='{0}', ResetPasswordRequired = 1 WHERE id = {1}",code,id);
-                using (SqlCommand cmd = new SqlCommand(sql, connection))
+                using (SqlCommand cmd = NewCommand(sql))
                 {
                     cmd.ExecuteNonQuery();
                 }
@@ -2078,7 +2186,7 @@ WHERE
     AND IsDelete = 0
     AND UserName = '{0}'
     AND Password = '{1}';",user,password);
-            SqlCommand command = new SqlCommand(query, connection);
+            SqlCommand command = NewCommand(query);
             try
             {
                 using (SqlDataReader reader = command.ExecuteReader())
@@ -2116,6 +2224,135 @@ WHERE
                     instance = new DbSingleton();
                 }
                 return instance;
+            }
+        }
+
+        // ===================== Unidad de trabajo =====================
+        // Los flujos de manufactura y de órdenes se orquestan desde la UI: un foreach sobre las
+        // filas de un grid llamando un método por fila. Cada llamada era su propia transacción
+        // implícita, así que un fallo a mitad dejaba las filas anteriores aplicadas y las
+        // siguientes no — exactamente la forma que descuadra AmountLocked entre los materiales
+        // de un mismo producto. BeginWork/CommitWork permiten envolver la secuencia entera sin
+        // mover toda la orquestación a esta clase.
+        //
+        // La app es WinForms de un solo hilo sobre una conexión compartida, así que una única
+        // transacción ambiental por vez es suficiente. No es reentrante a propósito: anidar
+        // indica un error de uso y se reporta como tal.
+
+        private SqlTransaction? ambientTransaction;
+
+        /// <summary>Abre una unidad de trabajo. Todo comando posterior se enlista en ella.</summary>
+        public Base BeginWork()
+        {
+            Base bs = new Base();
+            bs.error = false;
+            bs.message = "";
+            try
+            {
+                if (ambientTransaction != null)
+                {
+                    bs.error = true;
+                    bs.message = "A unit of work is already open.";
+                    return bs;
+                }
+                ambientTransaction = connection.BeginTransaction();
+            }
+            catch (Exception ex)
+            {
+                bs.error = true;
+                bs.message = ex.Message;
+            }
+            return bs;
+        }
+
+        /// <summary>Confirma la unidad de trabajo abierta.</summary>
+        public Base CommitWork()
+        {
+            Base bs = new Base();
+            bs.error = false;
+            bs.message = "";
+            try
+            {
+                if (ambientTransaction == null)
+                {
+                    bs.error = true;
+                    bs.message = "There is no open unit of work to commit.";
+                    return bs;
+                }
+                ambientTransaction.Commit();
+            }
+            catch (Exception ex)
+            {
+                bs.error = true;
+                bs.message = ex.Message;
+                SafeRollback(ambientTransaction, bs);
+            }
+            finally
+            {
+                if (ambientTransaction != null) { ambientTransaction.Dispose(); }
+                ambientTransaction = null;
+            }
+            return bs;
+        }
+
+        /// <summary>
+        /// Revierte la unidad de trabajo abierta, si hay alguna. Seguro de llamar siempre, por
+        /// ejemplo desde un finally, aunque ya se haya hecho commit.
+        /// </summary>
+        public void RollbackWork()
+        {
+            if (ambientTransaction == null) { return; }
+            Base discard = new Base();
+            SafeRollback(ambientTransaction, discard);
+            ambientTransaction.Dispose();
+            ambientTransaction = null;
+        }
+
+        /// <summary>
+        /// Crea un comando enlistado en la unidad de trabajo si hay una abierta. Todos los
+        /// métodos de esta clase deben usar esto en vez de construir el SqlCommand a mano: un
+        /// comando sin enlistar falla si la conexión tiene una transacción pendiente.
+        /// </summary>
+        private SqlCommand NewCommand(string sql)
+        {
+            return new SqlCommand(sql, connection, ambientTransaction);
+        }
+
+        /// <summary>
+        /// Transacción local para métodos que ya eran atómicos por su cuenta. Si hay una unidad
+        /// de trabajo abierta devuelve null y el método se acopla a ella, para no anidar.
+        /// </summary>
+        private SqlTransaction? BeginLocalTransaction()
+        {
+            return ambientTransaction == null ? connection.BeginTransaction() : null;
+        }
+
+        /// <summary>
+        /// Comando para métodos con transacción local: usa la local si la hay, y si no la
+        /// ambiental (el caso en que el método corre dentro de una unidad de trabajo mayor).
+        /// </summary>
+        private SqlCommand NewCommandIn(string sql, SqlTransaction? local)
+        {
+            return new SqlCommand(sql, connection, local ?? ambientTransaction);
+        }
+
+        /// <summary>
+        /// Revierte una transacción sin dejar escapar una segunda excepción. Rollback() puede
+        /// lanzar (conexión rota, transacción ya abortada por el servidor); si eso ocurre dentro
+        /// de un catch, la excepción escapa del método y llega sin manejar a la UI. Y como la
+        /// conexión es un singleton compartido, una transacción que quede abierta hace fallar
+        /// todas las llamadas posteriores de la aplicación.
+        /// </summary>
+        private static void SafeRollback(SqlTransaction? transaction, Base bs)
+        {
+            if (transaction == null) { return; }
+            try
+            {
+                transaction.Rollback();
+            }
+            catch (Exception rollbackEx)
+            {
+                bs.message += " | Rollback failed: " + rollbackEx.Message;
             }
         }
 

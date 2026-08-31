@@ -10,6 +10,7 @@ namespace JoJosInventory.Froms
         int Id;
         string NamE;
         string Sku;
+        string QtyOriginal; // cantidad tal como se cargó, para no reescribirla si no se tocó
         public ModalEditBaseMaterial(int id, string name, string sku, DateTime? dtDue, string Qty)
         {
             this.AutoScaleMode = AutoScaleMode.Dpi;
@@ -27,6 +28,7 @@ namespace JoJosInventory.Froms
             }
 
             txtQuantity.Text = Qty;
+            QtyOriginal = Qty;
         }
 
         private void btnCancel_Click(object sender, EventArgs e)
@@ -36,8 +38,13 @@ namespace JoJosInventory.Froms
 
         private void btnSave_Click(object sender, EventArgs e)
         {
+            // Solo reescribir CurrentAmount si el usuario realmente cambió la cantidad. Guardar
+            // el formulario con la cantidad intacta reescribía el valor leído al abrirlo,
+            // revirtiendo en silencio cualquier movimiento de stock ocurrido mientras tanto.
+            bool qtyChanged = txtQuantity.Text.Trim() != (QtyOriginal ?? string.Empty).Trim();
+
             this.Cursor = Cursors.WaitCursor;
-            Base bs = Raw.BaseMaterialEdit(Id, cmbCategory.Text, cmbSku.Text, chkDue.Checked ? DateOnly.FromDateTime(dpDue.Value) : null, txtQuantity.Text);
+            Base bs = Raw.BaseMaterialEdit(Id, cmbCategory.Text, cmbSku.Text, chkDue.Checked ? DateOnly.FromDateTime(dpDue.Value) : null, txtQuantity.Text, qtyChanged);
             this.Cursor = Cursors.Default;
             if (!bs.error)
             {

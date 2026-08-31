@@ -30,6 +30,10 @@ namespace JoJosInventory.Froms
         int Qty;
         int IMOrder;
 
+        // Status de orden de manufactura con efecto de inventario implementado en
+        // DbSingleton.ManufactureOrder_RawMaterialUpdate. Cualquier otro se rechaza allí.
+        static readonly int[] SupportedStatus = { 2, 3, 4, 6 };
+
         public ModalManufactureCustomerOrderCalculatorEdit(int IdManufactureOrder)
         {
             this.AutoScaleMode = AutoScaleMode.Dpi;
@@ -40,12 +44,21 @@ namespace JoJosInventory.Froms
 
             DataRow fr = dt3.Rows[0];
 
-            cmbStatus.DataSource = new BindingSource(lookup.ManufacturingOrdersStatusType, null);
+            // Solo ofrecer los status que ManufactureOrder_RawMaterialUpdate sabe ajustar
+            // (2 Received, 3 Processing, 4 Finished, 6 Cancelled). La consulta que llena el
+            // lookup no tiene WHERE, así que cualquier fila de la tabla era seleccionable, y
+            // elegir una no soportada movía la orden sin tocar la reserva de materia prima.
+            int currentStatus = Convert.ToInt32(fr["MoStatusId"]);
+            Dictionary<int, string> selectableStatus = lookup.ManufacturingOrdersStatusType
+                .Where(s => SupportedStatus.Contains(s.Key) || s.Key == currentStatus)
+                .ToDictionary(s => s.Key, s => s.Value);
+
+            cmbStatus.DataSource = new BindingSource(selectableStatus, null);
             cmbStatus.DisplayMember = "Value";
             cmbStatus.ValueMember = "Key";
 
 
-            cmbStatus.SelectedValue = Convert.ToInt32(fr["MoStatusId"]);
+            cmbStatus.SelectedValue = currentStatus;
             MoId = Convert.ToInt32(fr["MoId"]);
             ProductId = Convert.ToInt32(fr["PoId"]);
             Name = fr["Category"].ToString();
@@ -100,102 +113,187 @@ namespace JoJosInventory.Froms
             6	Cancelled
             */
 
+            if (!ConfirmRawMaterialShortfall()) { return; }
+
             bool hasError = false;
 
-            //limpia el mapeo de las customer ordenes contra las manufacture ordenes
-            this.Cursor = Cursors.WaitCursor;
-            morder.ManufactureOrder_MappingClear(IMOrder.ToString());
+            // Evita el reintento sobre un guardado a medias: si algo falla, el diálogo queda
+            // abierto y un segundo clic reejecutaba los siete pasos completos, duplicando los
+            // movimientos de inventario.
+            btnSave.Enabled = false;
 
-
-            //actualiza el status del Manufacture Order
-            string? FinishDate = null;
-            if (cmbStatus.SelectedValue.ToString() == "4") { FinishDate = dpFinish.Value.Date.ToString("yyyy-MM-dd"); }
-            Base updateResult = morder.ManufactureOrderUpdate(login.Id, dpDate.Value.Date.ToString("yyyy-MM-dd"), FinishDate, cmbStatus.SelectedValue.ToString(), txtRequired.Text, IMOrder.ToString());
-            this.Cursor = Cursors.Default;
-
-            if (updateResult.error)
+            // Los siete pasos de abajo tocan ManufacturingOrder, Order_ManufacturingOrder_Mapping,
+            // OrderItems, Product y RawMaterial. Sin una unidad de trabajo, un fallo a mitad
+            // dejaba el status ya cambiado y la reserva de material aplicada solo en parte.
+            Base work = morder.BeginWork();
+            if (work.error)
             {
-                MessageBox.Show(updateResult.message, "Error updating manufacture order", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                hasError = true;
+                btnSave.Enabled = true;
+                MessageBox.Show(work.message, "Error starting save", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
             }
 
-            if (cmbStatus.SelectedValue.ToString() != "6") //si esta cancelada no la vuelve a mapear, asi no se bloquean las ordenes para futuros mapeos
+            try
             {
-                //vuelve a mapear las odernes
-                foreach (DataGridViewRow row in dgv2.Rows)
+
+                //limpia el mapeo de las customer ordenes contra las manufacture ordenes
+                this.Cursor = Cursors.WaitCursor;
+                Base clearResult = morder.ManufactureOrder_MappingClear(IMOrder.ToString());
+                if (clearResult.error)
                 {
-                    if (row.Cells["Add"] != null && row.Cells["Add"].Value != null && !row.IsNewRow)
-                    {
-                        bool isChecked = Convert.ToBoolean(row.Cells["Add"].Value);
-                        if (isChecked)
-                        {
-                            int odi = Int32.Parse(row.Cells["OrderId"].Value.ToString());
-                            ManufactureOrder_MappingCreate(odi.ToString(), IMOrder.ToString(), ProductId.ToString());
-                        }
-                    }
+                    // Sin limpiar el mapeo previo, el remapeo de abajo duplica filas.
+                    this.Cursor = Cursors.Default;
+                    MessageBox.Show(clearResult.message, "Error clearing previous mapping", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
                 }
 
-                //Para cada Customer Order Item mapeada le actualiza el status
-                Base bs;
-                foreach (DataGridViewRow rowi in dgv2.Rows)
-                {
-                    if (rowi.Cells["Add"] != null && rowi.Cells["Add"].Value != null && !rowi.IsNewRow)
-                    {
-                        bool isChecked = Convert.ToBoolean(rowi.Cells["Add"].Value);
-                        if (isChecked)
-                        {
-                            int cmbSId = Int32.Parse(cmbStatus.SelectedValue.ToString()) - 1;
-                            string orderItemId = rowi.Cells["OrderItemsId"].Value.ToString();
-                            bs = morder.ManufactureOrder_OrderItemUpdate(orderItemId, cmbSId);
 
-                            if (cmbStatus.SelectedValue.ToString() == "4")//Finished
+                //actualiza el status del Manufacture Order
+                string? FinishDate = null;
+                if (cmbStatus.SelectedValue.ToString() == "4") { FinishDate = dpFinish.Value.Date.ToString("yyyy-MM-dd"); }
+                Base updateResult = morder.ManufactureOrderUpdate(login.Id, dpDate.Value.Date.ToString("yyyy-MM-dd"), FinishDate, cmbStatus.SelectedValue.ToString(), txtRequired.Text, IMOrder.ToString());
+                this.Cursor = Cursors.Default;
+
+                if (updateResult.error)
+                {
+                    MessageBox.Show(updateResult.message, "Error updating manufacture order", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    hasError = true;
+                }
+
+                if (cmbStatus.SelectedValue.ToString() != "6") //si esta cancelada no la vuelve a mapear, asi no se bloquean las ordenes para futuros mapeos
+                {
+                    //vuelve a mapear las odernes
+                    foreach (DataGridViewRow row in dgv2.Rows)
+                    {
+                        if (row.Cells["Add"] != null && row.Cells["Add"].Value != null && !row.IsNewRow)
+                        {
+                            bool isChecked = Convert.ToBoolean(row.Cells["Add"].Value);
+                            if (isChecked)
                             {
-                                string OrderItemQty = rowi.Cells["Quantity"].Value.ToString();
-                                bc = Pproduct.PrintedProductsIncreaseOrdecrease(ProductId, OrderItemQty, "-");
-                                if (bc.error)
+                                int odi = Int32.Parse(row.Cells["OrderId"].Value.ToString());
+                                if (!ManufactureOrder_MappingCreate(odi.ToString(), IMOrder.ToString(), ProductId.ToString()))
                                 {
-                                    MessageBox.Show(bc.message, "Error decreasing stock for order item", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                                     hasError = true;
                                 }
                             }
-                            this.Cursor = Cursors.Default;
-                            if (bs.error)
+                        }
+                    }
+
+                    //Para cada Customer Order Item mapeada le actualiza el status
+                    Base bs;
+                    foreach (DataGridViewRow rowi in dgv2.Rows)
+                    {
+                        if (rowi.Cells["Add"] != null && rowi.Cells["Add"].Value != null && !rowi.IsNewRow)
+                        {
+                            bool isChecked = Convert.ToBoolean(rowi.Cells["Add"].Value);
+                            if (isChecked)
                             {
-                                MessageBox.Show(bs.message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                                hasError = true;
+                                int cmbSId = Int32.Parse(cmbStatus.SelectedValue.ToString()) - 1;
+                                string orderItemId = rowi.Cells["OrderItemsId"].Value.ToString();
+                                bs = morder.ManufactureOrder_OrderItemUpdate(orderItemId, cmbSId);
+
+                                if (cmbStatus.SelectedValue.ToString() == "4")//Finished
+                                {
+                                    string OrderItemQty = rowi.Cells["Quantity"].Value.ToString();
+                                    bc = Pproduct.PrintedProductsIncreaseOrdecrease(ProductId, OrderItemQty, "-");
+                                    if (bc.error)
+                                    {
+                                        MessageBox.Show(bc.message, "Error decreasing stock for order item", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                                        hasError = true;
+                                    }
+                                }
+                                this.Cursor = Cursors.Default;
+                                if (bs.error)
+                                {
+                                    MessageBox.Show(bs.message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                                    hasError = true;
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            //********************
-            //*Updating Raw Material
-            foreach (DataGridViewRow rowi in dgv.Rows)
-            {
-                int valol = Int32.Parse(txtRequired.Text) * Int32.Parse(rowi.Cells["RawQty"].Value.ToString());//Valor nuevo
-                int valoO = Int32.Parse(Required) * Int32.Parse(rowi.Cells["RawQty"].Value.ToString());//Valor original
-                ManufactureOrder_RawMaterialUpdate(rowi.Cells["RawId"].Value.ToString(), valol.ToString(), cmbStatus.SelectedValue.ToString(),valoO.ToString());
-            }
-
-            //update printed prodcut inventory
-            if (cmbStatus.SelectedValue.ToString() == "4")//Finished
-            {
-                bc = Pproduct.PrintedProductsIncreaseOrdecrease(ProductId, txtRequired.Text, "+");
-                if (bc.error)
+                //********************
+                //*Updating Raw Material
+                foreach (DataGridViewRow rowi in dgv.Rows)
                 {
-                    MessageBox.Show(bc.message, "Error adding manufactured products to stock", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    hasError = true;
+                    int valol = Int32.Parse(txtRequired.Text) * Int32.Parse(rowi.Cells["RawQty"].Value.ToString());//Valor nuevo
+                    int valoO = Int32.Parse(Required) * Int32.Parse(rowi.Cells["RawQty"].Value.ToString());//Valor original
+                    if (!ManufactureOrder_RawMaterialUpdate(rowi.Cells["RawId"].Value.ToString(), valol.ToString(), cmbStatus.SelectedValue.ToString(), valoO.ToString()))
+                    {
+                        hasError = true;
+                    }
+                }
+
+                //update printed prodcut inventory
+                if (cmbStatus.SelectedValue.ToString() == "4")//Finished
+                {
+                    bc = Pproduct.PrintedProductsIncreaseOrdecrease(ProductId, txtRequired.Text, "+");
+                    if (bc.error)
+                    {
+                        MessageBox.Show(bc.message, "Error adding manufactured products to stock", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        hasError = true;
+                    }
+                }
+
+                if (!hasError)
+                {
+                    // Nada queda escrito hasta acá: o entra todo o no entra nada.
+                    Base commit = morder.CommitWork();
+                    if (commit.error)
+                    {
+                        MessageBox.Show(commit.message, "Error saving", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    }
+                    else
+                    {
+                        this.DialogResult = DialogResult.OK;
+                    }
                 }
             }
-
-            if (!hasError)
+            finally
             {
-                this.DialogResult = DialogResult.OK;
+                // Descarta la unidad de trabajo si no se llegó a confirmar. Es seguro llamarlo
+                // aunque ya se haya hecho commit.
+                morder.RollbackWork();
+                this.Cursor = Cursors.Default;
+                // Solo se rehabilita si el diálogo sigue abierto (hubo error). Un guardado
+                // correcto cierra el modal y no debe permitir un segundo envío.
+                if (this.DialogResult != DialogResult.OK) { btnSave.Enabled = true; }
             }
         }
 
-        private void ManufactureOrder_RawMaterialUpdate(string IdRaw, string Valor, string statusMorder, string ValoO)
+        /// <summary>
+        /// Avisa si algún material queda en negativo con la cantidad pedida y devuelve false si
+        /// el operador decide no continuar. Se avisa pero no se bloquea: puede haber material
+        /// que el sistema no refleja todavía.
+        /// </summary>
+        private bool ConfirmRawMaterialShortfall()
+        {
+            List<string> shortfalls = new List<string>();
+            foreach (DataGridViewRow row in dgv.Rows)
+            {
+                if (row.Cells["TotalRaw"].Value == null) { continue; }
+                int rest;
+                if (!int.TryParse(row.Cells["TotalRaw"].Value.ToString(), out rest) || rest >= 0) { continue; }
+                shortfalls.Add(string.Format("   {0}  —  short by {1}", row.Cells["RawSKU"].Value, -rest));
+            }
+            if (shortfalls.Count == 0) { return true; }
+
+            DialogResult confirm = MessageBox.Show(
+                "There is not enough raw material for this quantity:\r\n\r\n"
+                + string.Join("\r\n", shortfalls)
+                + "\r\n\r\nSaving will reserve material that is not in stock. Continue?",
+                "Insufficient raw material", MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+            return confirm == DialogResult.Yes;
+        }
+
+        /// <summary>
+        /// Devuelve true si el ajuste de materia prima se aplicó. Antes era void: el llamador no
+        /// podía saber que había fallado, el bucle seguía con el siguiente material y el diálogo
+        /// cerraba con OK. Ese era el camino que dejaba AmountLocked aplicado a medias entre los
+        /// materiales de un producto.
+        /// </summary>
+        private bool ManufactureOrder_RawMaterialUpdate(string IdRaw, string Valor, string statusMorder, string ValoO)
         {
             /* Manufacturing order status
             Id	Status
@@ -204,38 +302,40 @@ namespace JoJosInventory.Froms
             4	Finished
             6	Cancelled
             */
-            
+
             Base bs = morder.ManufactureOrder_RawMaterialUpdate(IdRaw, Valor, statusMorder, ValoO);
             this.Cursor = Cursors.Default;
-            if (!bs.error)
+            if (bs.error)
             {
-
+                MessageBox.Show(bs.message, "Error updating raw material", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
             }
-            else
-            {
-                MessageBox.Show(bs.message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            }
-
+            return true;
         }
 
-        private void ManufactureOrder_MappingCreate(string IdOrder, string ManufactureOrderId, string ProductId)
+        /// <summary>
+        /// Devuelve true si tanto el mapeo como la actualización del order item se aplicaron.
+        /// El error del INSERT de mapeo antes se perdía porque 'bs' se sobreescribía sin mirarlo.
+        /// </summary>
+        private bool ManufactureOrder_MappingCreate(string IdOrder, string ManufactureOrderId, string ProductId)
         {
             this.Cursor = Cursors.WaitCursor;
             Base bs = morder.ManufactureOrder_MappingCreate(IdOrder, ManufactureOrderId, ProductId);
             this.Cursor = Cursors.Default;
-
+            if (bs.error)
+            {
+                MessageBox.Show(bs.message, "Error mapping customer order", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
+            }
 
             bs = morder.ManufactureOrder_OrderItemUpdate(IdOrder, ProductId);
             this.Cursor = Cursors.Default;
-            if (!bs.error)
+            if (bs.error)
             {
-
+                MessageBox.Show(bs.message, "Error updating order item", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return false;
             }
-            else
-            {
-                MessageBox.Show(bs.message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            }
-
+            return true;
         }
 
 
@@ -310,7 +410,17 @@ namespace JoJosInventory.Froms
 
                 dgv2_Resize();
             }
-            catch (Exception e) { }
+            catch (Exception e)
+            {
+                // Consecuencia real de tragarse esto: si falla antes del bucle de arriba, los
+                // checkboxes de las órdenes ya mapeadas no se restauran, y btnSave_Click borra
+                // el mapeo (ManufactureOrder_MappingClear) sin recrear ninguno — todas las
+                // órdenes de cliente se desvinculan en silencio. Mejor no dejar guardar.
+                btnSave.Enabled = false;
+                MessageBox.Show(
+                    "The mapped customer orders could not be loaded, so saving is disabled to avoid unlinking them.\r\n\r\n" + e.Message,
+                    "Error loading customer orders", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
         }
         private void dgv2_Resize()
         {
@@ -449,13 +559,10 @@ namespace JoJosInventory.Froms
                 int ToManu = Int32.Parse(txtQuantity.Text.ToString()) * rawQty;
                 int Rest = rawCurrentAmount - Int32.Parse(txtQuantity.Text.ToString()) * rawQty;
 
-                if (Rest < 0)
-                {
-                    Rest = 0;
-                }
-
-
+                // Mostrar el faltante real en vez de aplanarlo a 0. Esconderlo permitía crear
+                // órdenes que reservan material inexistente sin que nadie lo notara.
                 row.Cells["TotalRaw"].Value = Rest;
+                row.Cells["TotalRaw"].Style.ForeColor = Rest < 0 ? Color.Red : dgv.DefaultCellStyle.ForeColor;
                 row.Cells["ToManufacture"].Value = ToManu;
             }
             btnSave.Enabled = true;
