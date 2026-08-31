@@ -1,0 +1,15 @@
+@page "/"
+@rendermode InteractiveServer
+
+@* Interactiva porque el layout (drawer de MudBlazor) necesita circuito para responder al
+   botón de menú. Login y Logout se quedan estáticas: necesitan HttpContext para la cookie. *@
+
+<PageTitle>JoJos Inventory</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-4">JoJos Inventory Management</MudText>
+
+<AuthorizeView>
+    <Authorized>
+        <MudText>Hola, @context.User.Identity?.Name. Elija una sección en el menú.</MudText>
+    </Authorized>
+</AuthorizeView>

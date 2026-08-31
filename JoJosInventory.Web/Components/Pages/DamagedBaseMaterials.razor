@@ -1,0 +1,11 @@
+@page "/damaged/base-materials"
+@attribute [Authorize(Policy = Acl.Damaged)]
+
+@* La policy es lo que protege la sección. En el escritorio el control de acceso era solo
+   ocultar el botón del menú, y los datos se cargaban antes de comprobarlo. *@
+
+<PageTitle>Damaged Base Materials — JoJos Inventory</PageTitle>
+
+<MudText Typo="Typo.h5" Class="mb-4">Damaged Base Materials</MudText>
+
+<MudAlert Severity="Severity.Info">Pendiente de portar.</MudAlert>

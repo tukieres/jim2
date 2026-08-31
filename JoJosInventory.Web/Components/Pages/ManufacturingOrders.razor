@@ -1,0 +1,11 @@
+@page "/manufacturing-orders"
+@attribute [Authorize(Policy = Acl.ManufacturingOrders)]
+
+@* La policy es lo que protege la sección. En el escritorio el control de acceso era solo
+   ocultar el botón del menú, y los datos se cargaban antes de comprobarlo. *@
+
+<PageTitle>Manufacturing Orders — JoJos Inventory</PageTitle>
+
+<MudText Typo="Typo.h5" Class="mb-4">Manufacturing Orders</MudText>
+
+<MudAlert Severity="Severity.Info">Pendiente de portar.</MudAlert>

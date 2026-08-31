@@ -7,6 +7,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JoJosInventory", "JoJosInve
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JoJosInventory.Core", "JoJosInventory.Core\JoJosInventory.Core.csproj", "{867851D5-AEDC-4711-8F7C-7C40D4A4E4D1}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JoJosInventory.Web", "JoJosInventory.Web\JoJosInventory.Web.csproj", "{CFCF6550-C807-4A26-9003-F82F4EA73F3C}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -41,6 +43,18 @@ Global
 		{867851D5-AEDC-4711-8F7C-7C40D4A4E4D1}.Release|x64.Build.0 = Release|Any CPU
 		{867851D5-AEDC-4711-8F7C-7C40D4A4E4D1}.Release|x86.ActiveCfg = Release|Any CPU
 		{867851D5-AEDC-4711-8F7C-7C40D4A4E4D1}.Release|x86.Build.0 = Release|Any CPU
+		{CFCF6550-C807-4A26-9003-F82F4EA73F3C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{CFCF6550-C807-4A26-9003-F82F4EA73F3C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{CFCF6550-C807-4A26-9003-F82F4EA73F3C}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{CFCF6550-C807-4A26-9003-F82F4EA73F3C}.Debug|x64.Build.0 = Debug|Any CPU
+		{CFCF6550-C807-4A26-9003-F82F4EA73F3C}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{CFCF6550-C807-4A26-9003-F82F4EA73F3C}.Debug|x86.Build.0 = Debug|Any CPU
+		{CFCF6550-C807-4A26-9003-F82F4EA73F3C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{CFCF6550-C807-4A26-9003-F82F4EA73F3C}.Release|Any CPU.Build.0 = Release|Any CPU
+		{CFCF6550-C807-4A26-9003-F82F4EA73F3C}.Release|x64.ActiveCfg = Release|Any CPU
+		{CFCF6550-C807-4A26-9003-F82F4EA73F3C}.Release|x64.Build.0 = Release|Any CPU
+		{CFCF6550-C807-4A26-9003-F82F4EA73F3C}.Release|x86.ActiveCfg = Release|Any CPU
+		{CFCF6550-C807-4A26-9003-F82F4EA73F3C}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

@@ -1,0 +1,70 @@
+﻿@inherits LayoutComponentBase
+
+<MudThemeProvider />
+<MudPopoverProvider />
+<MudDialogProvider />
+<MudSnackbarProvider />
+
+<MudLayout>
+    <MudAppBar Elevation="1">
+        <MudIconButton Icon="@Icons.Material.Filled.Menu" Color="Color.Inherit" Edge="Edge.Start"
+                       OnClick="@(() => drawerOpen = !drawerOpen)" />
+        <MudText Typo="Typo.h6">JoJos Inventory Management</MudText>
+        <MudSpacer />
+        <AuthorizeView>
+            <Authorized>
+                <MudText Typo="Typo.body2" Class="mr-3">@context.User.Identity?.Name</MudText>
+                @* POST, no GET: un enlace de logout lo dispara cualquier sitio ajeno. *@
+                <form method="post" action="/logout">
+                    <AntiforgeryToken />
+                    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Text" Color="Color.Inherit"
+                               StartIcon="@Icons.Material.Filled.Logout">Salir</MudButton>
+                </form>
+            </Authorized>
+        </AuthorizeView>
+    </MudAppBar>
+
+    <MudDrawer @bind-Open="drawerOpen" Elevation="1" ClipMode="DrawerClipMode.Always">
+        <MudNavMenu>
+            @* Cada entrada se muestra según el claim ACL correspondiente. Ojo: esto es solo
+               presentación — quien protege la sección es el [Authorize(Policy)] de la página.
+               En el escritorio esta comprobación de menú era el ÚNICO control de acceso. *@
+            <AclNavLink Code="@Acl.CustomerOrders" Href="/customer-orders"
+                        Icon="@Icons.Material.Filled.Receipt" Text="Customer Orders" />
+            <AclNavLink Code="@Acl.ManufacturingOrders" Href="/manufacturing-orders"
+                        Icon="@Icons.Material.Filled.PrecisionManufacturing" Text="Manufacturing Orders" />
+            <AclNavLink Code="@Acl.Damaged" Href="/damaged/base-materials"
+                        Icon="@Icons.Material.Filled.ReportProblem" Text="Damaged Base Materials" />
+            <AclNavLink Code="@Acl.Damaged" Href="/damaged/printed-products"
+                        Icon="@Icons.Material.Filled.ReportProblem" Text="Damaged Printed Products" />
+            <AclNavLink Code="@Acl.PrintedProducts" Href="/printed-products"
+                        Icon="@Icons.Material.Filled.Inventory2" Text="Printed Products" />
+            <AclNavLink Code="@Acl.BaseMaterials" Href="/base-materials"
+                        Icon="@Icons.Material.Filled.Layers" Text="Base Material" />
+            <AclNavLink Code="@Acl.AdminUsers" Href="/admin-users"
+                        Icon="@Icons.Material.Filled.ManageAccounts" Text="Admin Users" />
+            <AclNavLink Code="@Acl.CategoriesCities" Href="/categories-cities"
+                        Icon="@Icons.Material.Filled.Category" Text="Categories and Cities" />
+            <AclNavLink Code="@Acl.Customers" Href="/customers"
+                        Icon="@Icons.Material.Filled.People" Text="Customers" />
+            <AclNavLink Code="@Acl.Reports" Href="/reports"
+                        Icon="@Icons.Material.Filled.Assessment" Text="Reports" />
+        </MudNavMenu>
+    </MudDrawer>
+
+    <MudMainContent>
+        <MudContainer MaxWidth="MaxWidth.False" Class="pa-4">
+            @Body
+        </MudContainer>
+    </MudMainContent>
+</MudLayout>
+
+<div id="blazor-error-ui">
+    Ocurrió un error inesperado.
+    <a href="" class="reload">Recargar</a>
+    <a class="dismiss">🗙</a>
+</div>
+
+@code {
+    private bool drawerOpen = true;
+}

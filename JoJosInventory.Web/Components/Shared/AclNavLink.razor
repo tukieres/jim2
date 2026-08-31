@@ -1,0 +1,14 @@
+@* Entrada de menú que solo aparece si el usuario tiene el código ACL indicado. *@
+
+<AuthorizeView Policy="@Code">
+    <Authorized>
+        <MudNavLink Href="@Href" Icon="@Icon" Match="NavLinkMatch.Prefix">@Text</MudNavLink>
+    </Authorized>
+</AuthorizeView>
+
+@code {
+    [Parameter, EditorRequired] public string Code { get; set; } = default!;
+    [Parameter, EditorRequired] public string Href { get; set; } = default!;
+    [Parameter, EditorRequired] public string Text { get; set; } = default!;
+    [Parameter] public string? Icon { get; set; }
+}

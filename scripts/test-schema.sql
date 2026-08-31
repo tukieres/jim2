@@ -248,3 +248,12 @@ INSERT INTO dbo.Cities (City) VALUES ('Test City');
 GO
 
 PRINT 'Esquema de prueba creado.';
+
+-- Segundo usuario con el rol Sales (Mo, Co, Cc). Contraseña 'test'.
+-- En producción nadie tiene ese rol, así que la autorización parcial nunca se ha ejercitado.
+SET IDENTITY_INSERT dbo.Users ON;
+INSERT INTO dbo.Users (Id, UserName, [Password], Email)
+VALUES (2, 'sales', '098F6BCD4621D373CADE4E832627B4F6', 'sales@t.com');
+SET IDENTITY_INSERT dbo.Users OFF;
+INSERT INTO dbo.User_Role_Mapping (IdUser, IdRole) VALUES (2, 2);
+GO

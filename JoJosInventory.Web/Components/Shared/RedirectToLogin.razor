@@ -1,0 +1,11 @@
+@inject NavigationManager Nav
+
+@* Manda al login conservando a dónde quería ir el usuario. *@
+
+@code {
+    protected override void OnInitialized()
+    {
+        string destino = Nav.ToBaseRelativePath(Nav.Uri);
+        Nav.NavigateTo($"/login?returnUrl=/{destino}", forceLoad: true);
+    }
+}
