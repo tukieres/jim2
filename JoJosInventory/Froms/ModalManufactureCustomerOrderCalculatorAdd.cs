@@ -117,7 +117,7 @@ namespace JoJosInventory.Froms
                 //Updating Raw Material
                 foreach (DataGridViewRow rowi in dgv.Rows)
                 {
-                    if (!ManufactureOrder_RawMaterialUpdate(rowi.Cells["RawId"].Value.ToString(), rowi.Cells["ToManufacture"].Value.ToString())) { return; }
+                    if (!ManufactureOrder_RawMaterialReserve(ManufactureOrderId.ToString(), rowi.Cells["RawId"].Value.ToString(), rowi.Cells["ToManufacture"].Value.ToString())) { return; }
                 }
 
                 Base commit = morder.CommitWork();
@@ -158,10 +158,10 @@ namespace JoJosInventory.Froms
             return true;
         }
 
-        /// <summary>Devuelve true si la reserva de materia prima se aplicó.</summary>
-        private bool ManufactureOrder_RawMaterialUpdate(string IdRaw, string Valor)
+        /// <summary>Devuelve true si la reserva de materia prima se registró y aplicó.</summary>
+        private bool ManufactureOrder_RawMaterialReserve(string MOrderId, string IdRaw, string Valor)
         {
-            Base bs = morder.ManufactureOrder_RawMaterialUpdate(IdRaw, Valor);
+            Base bs = morder.ManufactureOrder_RawMaterialReserve(MOrderId, IdRaw, Valor);
             this.Cursor = Cursors.Default;
             if (bs.error)
             {

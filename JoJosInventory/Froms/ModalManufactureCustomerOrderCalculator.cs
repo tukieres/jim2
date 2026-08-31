@@ -120,7 +120,7 @@ namespace JoJosInventory.Froms
 
             foreach (DataGridViewRow row in dgv.Rows)
             {
-                if (!ManufactureOrder_RawMaterialUpdate(row.Cells["RawId"].Value.ToString(), row.Cells["ToManufacture"].Value.ToString()))
+                if (!ManufactureOrder_RawMaterialReserve(ManufactureOrderId, row.Cells["RawId"].Value.ToString(), row.Cells["ToManufacture"].Value.ToString()))
                 {
                     return false;
                 }
@@ -136,10 +136,10 @@ namespace JoJosInventory.Froms
             return true;
         }
 
-        /// <summary>Devuelve true si la reserva de materia prima se aplicó.</summary>
-        private bool ManufactureOrder_RawMaterialUpdate(string IdRaw, string Valor)
+        /// <summary>Devuelve true si la reserva de materia prima se registró y aplicó.</summary>
+        private bool ManufactureOrder_RawMaterialReserve(string MOrderId, string IdRaw, string Valor)
         {
-            Base bs = morder.ManufactureOrder_RawMaterialUpdate(IdRaw, Valor);
+            Base bs = morder.ManufactureOrder_RawMaterialReserve(MOrderId, IdRaw, Valor);
             this.Cursor = Cursors.Default;
             if (bs.error)
             {

@@ -26,7 +26,6 @@ namespace JoJosInventory.Froms
         string NamE;
         string Sku;
         string City;
-        string Required = "0";
         int Qty;
         int IMOrder;
 
@@ -70,7 +69,6 @@ namespace JoJosInventory.Froms
             lblCity.Text = City;
             lblOnHand.Text = Qty.ToString();
             txtRequired.Text = fr["QtyRequired"].ToString();
-            Required = fr["QtyRequired"].ToString(); //para comparar si cambio
             lblDiff.Text = "0";
             if (fr["ReceivedDate"] != DBNull.Value && fr["ReceivedDate"] != null)
             {
@@ -217,9 +215,12 @@ namespace JoJosInventory.Froms
                 //*Updating Raw Material
                 foreach (DataGridViewRow rowi in dgv.Rows)
                 {
-                    int valol = Int32.Parse(txtRequired.Text) * Int32.Parse(rowi.Cells["RawQty"].Value.ToString());//Valor nuevo
-                    int valoO = Int32.Parse(Required) * Int32.Parse(rowi.Cells["RawQty"].Value.ToString());//Valor original
-                    if (!ManufactureOrder_RawMaterialUpdate(rowi.Cells["RawId"].Value.ToString(), valol.ToString(), cmbStatus.SelectedValue.ToString(), valoO.ToString()))
+                    // Solo la cantidad requerida AHORA. Lo que hay que liberar ya no se calcula
+                    // acá: sale del snapshot de la reserva. Antes se derivaba de 'Required', un
+                    // valor capturado al abrir el formulario, y de la receta vigente — dos
+                    // fuentes que podían haber cambiado desde que la orden se creó.
+                    int valol = Int32.Parse(txtRequired.Text) * Int32.Parse(rowi.Cells["RawQty"].Value.ToString());
+                    if (!ManufactureOrder_RawMaterialUpdate(IMOrder.ToString(), rowi.Cells["RawId"].Value.ToString(), valol.ToString(), cmbStatus.SelectedValue.ToString()))
                     {
                         hasError = true;
                     }
@@ -293,7 +294,7 @@ namespace JoJosInventory.Froms
         /// cerraba con OK. Ese era el camino que dejaba AmountLocked aplicado a medias entre los
         /// materiales de un producto.
         /// </summary>
-        private bool ManufactureOrder_RawMaterialUpdate(string IdRaw, string Valor, string statusMorder, string ValoO)
+        private bool ManufactureOrder_RawMaterialUpdate(string MOrderId, string IdRaw, string Valor, string statusMorder)
         {
             /* Manufacturing order status
             Id	Status
@@ -303,7 +304,7 @@ namespace JoJosInventory.Froms
             6	Cancelled
             */
 
-            Base bs = morder.ManufactureOrder_RawMaterialUpdate(IdRaw, Valor, statusMorder, ValoO);
+            Base bs = morder.ManufactureOrder_RawMaterialUpdate(MOrderId, IdRaw, Valor, statusMorder);
             this.Cursor = Cursors.Default;
             if (bs.error)
             {

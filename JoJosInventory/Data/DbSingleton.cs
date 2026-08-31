@@ -497,22 +497,22 @@ WHERE ManufacturingOrder.Id = {0}", ManufactureOrderId);
                 string deleteManufacturingOrderSql = $"DELETE FROM [jojosInventory].[dbo].[Order_ManufacturingOrder_Mapping] WHERE IdManufacturingOrder IN ({parameterString})";
                 string deleteProductDefinitionSql = $"DELETE FROM [jojosInventory].[dbo].[ManufacturingOrder] WHERE Id IN ({parameterString})";
 
-                // Actualiza la cantidad de materia prima en RawMaterial
-                // Solo restar AmountLocked para órdenes en status 2 (Recibida) o 3 (En Proceso),
-                // ya que las órdenes Finalizadas (4) o Canceladas (6) ya decrementaron AmountLocked al cambiar de status.
-                // El subquery debe correlacionarse con la fila que se actualiza (PD.IdRawMaterial = RM.Id);
-                // sin eso se le resta a cada material la suma de TODOS los materiales del producto.
+                // Libera exactamente lo que estas órdenes tenían reservado, según el snapshot.
+                // Ya no hace falta filtrar por status: las órdenes finalizadas o canceladas
+                // borraron sus filas al cambiar de status, así que solo quedan las que siguen
+                // reteniendo material. Tampoco hace falta recalcular desde ProductDefinition,
+                // que podía haber cambiado desde que se creó la orden.
                 string updateRawMaterialSql = @"UPDATE RM
-                                SET AmountLocked = RM.AmountLocked - ISNULL((SELECT SUM(M.Quantity * PD.Quantity)
-                                                                  FROM [jojosInventory].[dbo].[ManufacturingOrder] M
-                                                                  JOIN [jojosInventory].[dbo].[ProductDefinition] PD ON M.IdProduct = PD.IdProduct
-                                                                  WHERE M.Id IN (" + parameterString + @") AND M.Status IN (2, 3)
-                                                                    AND PD.IdRawMaterial = RM.Id), 0)
+                                SET AmountLocked = RM.AmountLocked - ISNULL((SELECT SUM(MOM.QtyReserved)
+                                                                  FROM [jojosInventory].[dbo].[ManufacturingOrderMaterial] MOM
+                                                                  WHERE MOM.IdManufacturingOrder IN (" + parameterString + @")
+                                                                    AND MOM.IdRawMaterial = RM.Id), 0)
                                 FROM [jojosInventory].[dbo].[RawMaterial] RM
-                                WHERE RM.Id IN (SELECT PD.IdRawMaterial
-                                                       FROM [jojosInventory].[dbo].[ManufacturingOrder] M
-                                                       JOIN [jojosInventory].[dbo].[ProductDefinition] PD ON M.IdProduct = PD.IdProduct
-                                                       WHERE M.Id IN (" + parameterString + @") AND M.Status IN (2, 3))";
+                                WHERE RM.Id IN (SELECT MOM.IdRawMaterial
+                                                       FROM [jojosInventory].[dbo].[ManufacturingOrderMaterial] MOM
+                                                       WHERE MOM.IdManufacturingOrder IN (" + parameterString + @"))";
+
+                string deleteReservationSql = $"DELETE FROM [jojosInventory].[dbo].[ManufacturingOrderMaterial] WHERE IdManufacturingOrder IN ({parameterString})";
 
                 using (SqlCommand cmdUpdateOrderItems = NewCommandIn(updateOrderItemsSql, transaction))
                 {
@@ -531,6 +531,16 @@ WHERE ManufacturingOrder.Id = {0}", ManufactureOrderId);
                         cmdUpdateRawMaterial.Parameters.AddWithValue("@id" + i, idValues[i]);
                     }
                     cmdUpdateRawMaterial.ExecuteNonQuery();
+                }
+
+                // Las reservas ya se soltaron arriba; borrar las filas para no liberarlas dos veces.
+                using (SqlCommand cmdDeleteReservation = NewCommandIn(deleteReservationSql, transaction))
+                {
+                    for (int i = 0; i < idValues.Length; i++)
+                    {
+                        cmdDeleteReservation.Parameters.AddWithValue("@id" + i, idValues[i]);
+                    }
+                    cmdDeleteReservation.ExecuteNonQuery();
                 }
 
                 // Elimina los registros relacionados en Order_ManufacturingOrder_Mapping
@@ -752,47 +762,48 @@ ORDER BY MoID DESC", topH, Category, SKU, CITY, StatusM, dates);
             return bs;
         }
 
-        //specific --is used for what ever
-        public Base ManufactureOrder_RawMaterialUpdate(string IdRaw, string Valor, string action, string ValoO)
+        // ============ Reserva de materia prima por orden de manufactura ============
+        //
+        // Lo reservado se registra en ManufacturingOrderMaterial en el momento de reservarlo, y
+        // se libera exactamente eso. Antes, reserva y liberación se recalculaban por separado
+        // desde el ProductDefinition vigente en cada momento, y PrintedProductsEdit borra y
+        // reinserta esa definición entera: si la receta cambiaba entre crear y cerrar la orden,
+        // un material quitado no se liberaba nunca y uno agregado se liberaba sin haberse
+        // reservado, dejando AmountLocked negativo sin ningún error del usuario.
+        //
+        // La existencia de una fila en ManufacturingOrderMaterial ES el registro de una reserva
+        // pendiente: al finalizar, cancelar o borrar la orden, la fila se elimina. Por eso las
+        // liberaciones ya no necesitan filtrar por status.
+
+        /// <summary>
+        /// Reserva materia prima al crear la orden: sube AmountLocked y registra cuánto.
+        /// Si la fila ya existe (una orden con líneas duplicadas del mismo producto) acumula,
+        /// para que lo liberado siga coincidiendo con lo reservado.
+        /// </summary>
+        public Base ManufactureOrder_RawMaterialReserve(string MOrderId, string IdRaw, string Valor)
         {
             Base bs = new Base();
             bs.error = false;
             bs.message = "";
-            string sql="";
-            
-            switch (action)
-            {
-                case "4"://finished
-                    // Se consume la cantidad nueva (Valor) pero se libera la que quedó reservada (ValoO).
-                    // Usar Valor para liberar deja AmountLocked negativo si la cantidad subió al finalizar.
-                    sql = string.Format("UPDATE RawMaterial SET CurrentAmount = CurrentAmount - {0}, AmountLocked = AmountLocked - {2} WHERE Id = {1}", Valor, IdRaw, ValoO);
-                    break;
-                case "2"://Pending
-                    sql = string.Format("UPDATE RawMaterial SET AmountLocked = AmountLocked - {2} + {0} WHERE Id = {1}", Valor, IdRaw, ValoO);
-                    break;
-                case "3"://Processing
-                    sql = string.Format("UPDATE RawMaterial SET AmountLocked = AmountLocked - {2} + {0} WHERE Id = {1}", Valor, IdRaw, ValoO);
-                    break;
-                case "6"://Canceled
-                    sql = string.Format("UPDATE RawMaterial SET AmountLocked = AmountLocked - {2} WHERE Id = {1}", Valor, IdRaw, ValoO);
-                    break;
-
-
-                default:
-                    // Un status no soportado dejaba sql vacío: ExecuteNonQuery lanzaba, el error se
-                    // perdía, y la orden quedaba en ese status con la reserva sin ajustar. Al
-                    // reabrirla, la cantidad original leída de la BD ya era la nueva, así que
-                    // cancelarla liberaba más de lo reservado. Ahora se reporta explícitamente.
-                    bs.error = true;
-                    bs.message = string.Format("Unsupported manufacturing order status '{0}'. Raw material was not adjusted.", action);
-                    return bs;
-            }
-
             try
             {
+                string sql = @"
+UPDATE RawMaterial SET AmountLocked = AmountLocked + @Qty WHERE Id = @Raw;
+
+IF EXISTS (SELECT 1 FROM ManufacturingOrderMaterial WHERE IdManufacturingOrder = @MO AND IdRawMaterial = @Raw)
+    UPDATE ManufacturingOrderMaterial SET QtyReserved = QtyReserved + @Qty
+    WHERE IdManufacturingOrder = @MO AND IdRawMaterial = @Raw;
+ELSE
+    INSERT INTO ManufacturingOrderMaterial (IdManufacturingOrder, IdRawMaterial, QtyReserved)
+    VALUES (@MO, @Raw, @Qty);";
 
                 using (SqlCommand cmd = NewCommand(sql))
                 {
+                    // Tipados como enteros: las columnas lo son, y pasarlos como texto obliga a
+                    // SQL Server a convertir en cada comparación.
+                    cmd.Parameters.Add("@MO", SqlDbType.Int).Value = int.Parse(MOrderId);
+                    cmd.Parameters.Add("@Raw", SqlDbType.Int).Value = int.Parse(IdRaw);
+                    cmd.Parameters.Add("@Qty", SqlDbType.Int).Value = int.Parse(Valor);
                     cmd.ExecuteNonQuery();
                 }
             }
@@ -804,25 +815,78 @@ ORDER BY MoID DESC", topH, Category, SKU, CITY, StatusM, dates);
             return bs;
         }
 
-        //general -- is used when is created the ,amufacture order
-        public Base ManufactureOrder_RawMaterialUpdate(string IdRaw, string Valor)
+        /// <summary>
+        /// Ajusta la materia prima al cambiar el status de la orden. Lo que se libera sale
+        /// siempre del snapshot, no de un recálculo: ya no hace falta que el llamador pase la
+        /// cantidad original, que además leía de un valor capturado al abrir el formulario.
+        /// </summary>
+        /// <param name="Valor">Cantidad requerida ahora (nueva cantidad x receta actual).</param>
+        public Base ManufactureOrder_RawMaterialUpdate(string MOrderId, string IdRaw, string Valor, string action)
         {
             Base bs = new Base();
             bs.error = false;
             bs.message = "";
+
+            // @old = lo efectivamente reservado por esta orden para este material.
+            const string readSnapshot = @"
+DECLARE @old INT = ISNULL((SELECT QtyReserved FROM ManufacturingOrderMaterial
+                           WHERE IdManufacturingOrder = @MO AND IdRawMaterial = @Raw), 0);
+";
+            string sql;
+
+            switch (action)
+            {
+                case "2"://Pending
+                case "3"://Processing
+                    // Sigue abierta: libera lo viejo, reserva lo nuevo y reescribe el snapshot.
+                    sql = readSnapshot + @"
+UPDATE RawMaterial SET AmountLocked = AmountLocked - @old + @Qty WHERE Id = @Raw;
+
+IF EXISTS (SELECT 1 FROM ManufacturingOrderMaterial WHERE IdManufacturingOrder = @MO AND IdRawMaterial = @Raw)
+    UPDATE ManufacturingOrderMaterial SET QtyReserved = @Qty
+    WHERE IdManufacturingOrder = @MO AND IdRawMaterial = @Raw;
+ELSE
+    INSERT INTO ManufacturingOrderMaterial (IdManufacturingOrder, IdRawMaterial, QtyReserved)
+    VALUES (@MO, @Raw, @Qty);";
+                    break;
+
+                case "4"://finished
+                    // Se consume lo que realmente se fabricó (@Qty) y se libera lo que estaba
+                    // reservado (@old). La reserva deja de existir.
+                    sql = readSnapshot + @"
+UPDATE RawMaterial SET CurrentAmount = CurrentAmount - @Qty, AmountLocked = AmountLocked - @old WHERE Id = @Raw;
+DELETE FROM ManufacturingOrderMaterial WHERE IdManufacturingOrder = @MO AND IdRawMaterial = @Raw;";
+                    break;
+
+                case "6"://Canceled
+                    // No se consume nada, solo se suelta la reserva.
+                    sql = readSnapshot + @"
+UPDATE RawMaterial SET AmountLocked = AmountLocked - @old WHERE Id = @Raw;
+DELETE FROM ManufacturingOrderMaterial WHERE IdManufacturingOrder = @MO AND IdRawMaterial = @Raw;";
+                    break;
+
+                default:
+                    // Un status no soportado dejaba sql vacío: ExecuteNonQuery lanzaba, el error se
+                    // perdía, y la orden quedaba en ese status con la reserva sin ajustar.
+                    bs.error = true;
+                    bs.message = string.Format("Unsupported manufacturing order status '{0}'. Raw material was not adjusted.", action);
+                    return bs;
+            }
+
             try
             {
-                string sql;
-                sql = string.Format("UPDATE RawMaterial SET AmountLocked = AmountLocked + {0} WHERE Id = {1}", Valor, IdRaw);
                 using (SqlCommand cmd = NewCommand(sql))
                 {
+                    cmd.Parameters.Add("@MO", SqlDbType.Int).Value = int.Parse(MOrderId);
+                    cmd.Parameters.Add("@Raw", SqlDbType.Int).Value = int.Parse(IdRaw);
+                    cmd.Parameters.Add("@Qty", SqlDbType.Int).Value = int.Parse(Valor);
                     cmd.ExecuteNonQuery();
                 }
             }
             catch (Exception ex)
             {
                 bs.error = true;
-                bs.message = ex.Message;                
+                bs.message = ex.Message;
             }
             return bs;
         }

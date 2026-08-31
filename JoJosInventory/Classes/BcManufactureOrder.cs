@@ -66,13 +66,13 @@ namespace JoJosInventory.Classes
         {
             return myDb.ManufactureOrder_MappingCreate(IdOrder, ManufactureOrderId, ProductId);
         }
-        public Base ManufactureOrder_RawMaterialUpdate(string IdRaw, string Valor, string action, string ValoO)
+        public Base ManufactureOrder_RawMaterialUpdate(string MOrderId, string IdRaw, string Valor, string action)
         {
-            return myDb.ManufactureOrder_RawMaterialUpdate(IdRaw, Valor, action, ValoO);
+            return myDb.ManufactureOrder_RawMaterialUpdate(MOrderId, IdRaw, Valor, action);
         }
-        public Base ManufactureOrder_RawMaterialUpdate(string IdRaw, string Valor)
+        public Base ManufactureOrder_RawMaterialReserve(string MOrderId, string IdRaw, string Valor)
         {
-            return myDb.ManufactureOrder_RawMaterialUpdate(IdRaw, Valor);
+            return myDb.ManufactureOrder_RawMaterialReserve(MOrderId, IdRaw, Valor);
         }
         public Base ManufactureOrder_OrderItemUpdate(string OrderId, string ProdcutId)
         {

@@ -34,10 +34,6 @@ namespace JoJosInventory.Classes
         {
             return myDb.ManufactureOrder_MappingCreate(IdOrder, ManufactureOrderId);
         }
-        public Base ManufactureOrder_RawMaterialUpdate(string IdRaw, string Valor)
-        {
-            return myDb.ManufactureOrder_RawMaterialUpdate(IdRaw, Valor);
-        }
         public Base ManufactureOrder_OrderItemUpdate(string OrderItemId)
         {
             return myDb.ManufactureOrder_OrderItemUpdate(OrderItemId);
