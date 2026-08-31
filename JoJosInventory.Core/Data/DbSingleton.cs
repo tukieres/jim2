@@ -1719,12 +1719,20 @@ ORDER BY StatusId DESC
             bs.message = "";
             try
             {
-                string sql = string.Format("SELECT *  FROM [jojosInventory].[dbo].[Customers] WHERE IsDelete = 0");
-                if (!String.IsNullOrEmpty(store)) { sql = sql + " AND store like '%" + store + "%'"; }
-                if (!String.IsNullOrEmpty(email)) { sql = sql + " AND Email like '%" + email + "%'"; }
-                if (!String.IsNullOrEmpty(city)) { sql = sql + " AND City like '%" + city + "%'"; }
+                // Parametrizado: la web filtra en servidor, así que estos valores llegan
+                // directamente de lo que teclea el usuario.
+                // IsDelete se sigue trayendo aunque el filtro ya lo fija: la grilla de escritorio
+                // hace dgv.Columns["IsDelete"].Visible = false y reventaría sin esa columna.
+                string sql = "SELECT Id, store, Email, IsDelete, City FROM [jojosInventory].[dbo].[Customers] WHERE IsDelete = 0";
+                if (!String.IsNullOrEmpty(store)) { sql += " AND store LIKE @store"; }
+                if (!String.IsNullOrEmpty(email)) { sql += " AND Email LIKE @email"; }
+                if (!String.IsNullOrEmpty(city)) { sql += " AND City LIKE @city"; }
+                sql += " ORDER BY store";
 
                 SqlCommand cmd = NewCommand(sql);
+                if (!String.IsNullOrEmpty(store)) { cmd.Parameters.AddWithValue("@store", "%" + store + "%"); }
+                if (!String.IsNullOrEmpty(email)) { cmd.Parameters.AddWithValue("@email", "%" + email + "%"); }
+                if (!String.IsNullOrEmpty(city)) { cmd.Parameters.AddWithValue("@city", "%" + city + "%"); }
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();
@@ -1860,11 +1868,19 @@ Roles ON Roles.Id = User_Role_Mapping.IdRole) AS CO WHERE UserId = {0}
             bs.message = "";
             try
             {
-                string sql = string.Format("SELECT [Id],[UserName],[Password],[Email],[IsActive],[IsDelete],[ResetPasswordRequired],[code]  FROM [jojosInventory].[dbo].[Users] WHERE IsDelete = 0");
-                if (!String.IsNullOrEmpty(username)) { sql = sql + " AND Username like '%" + username + "%'"; }
-                if (!String.IsNullOrEmpty(email)) { sql = sql + " AND Email like '%" + email + "%'"; }
+                // Ya no se traen [Password] ni [code]. Se seleccionaban para el listado de
+                // administración y la grilla se limitaba a ocultarlos, así que el hash de cada
+                // usuario y su código de recuperación vivo viajaban a memoria de cliente sin
+                // que nadie los necesitara. Las columnas siguen en su orden original para no
+                // mover los índices que lee la UI de escritorio.
+                string sql = "SELECT [Id],[UserName],[Email],[IsActive],[IsDelete],[ResetPasswordRequired] FROM [jojosInventory].[dbo].[Users] WHERE IsDelete = 0";
+                if (!String.IsNullOrEmpty(username)) { sql += " AND UserName LIKE @username"; }
+                if (!String.IsNullOrEmpty(email)) { sql += " AND Email LIKE @email"; }
+                sql += " ORDER BY UserName";
 
                 SqlCommand cmd = NewCommand(sql);
+                if (!String.IsNullOrEmpty(username)) { cmd.Parameters.AddWithValue("@username", "%" + username + "%"); }
+                if (!String.IsNullOrEmpty(email)) { cmd.Parameters.AddWithValue("@email", "%" + email + "%"); }
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();
@@ -2022,11 +2038,16 @@ Roles ON Roles.Id = User_Role_Mapping.IdRole) AS CO WHERE UserId = {0}
             bs.message = "";
             try
             {
-                string sql = string.Format("SELECT [Id],[Name] FROM [jojosInventory].[dbo].[Cities]");
-                if (!String.IsNullOrEmpty(city)) { sql = sql + " AND name like '%" + city + "%'"; }
-
+                // El WHERE 1=1 no es cosmético: antes esto era "SELECT ... FROM Cities" y le
+                // concatenaba " AND name like ...", así que cualquier filtro generaba SQL
+                // inválido. No se notaba porque la pantalla de escritorio siempre llama con
+                // cadena vacía y filtra en memoria.
+                string sql = "SELECT [Id],[Name] FROM [jojosInventory].[dbo].[Cities] WHERE 1=1";
+                if (!String.IsNullOrEmpty(city)) { sql += " AND Name LIKE @city"; }
+                sql += " ORDER BY Name";
 
                 SqlCommand cmd = NewCommand(sql);
+                if (!String.IsNullOrEmpty(city)) { cmd.Parameters.AddWithValue("@city", "%" + city + "%"); }
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();
@@ -2090,11 +2111,15 @@ Roles ON Roles.Id = User_Role_Mapping.IdRole) AS CO WHERE UserId = {0}
             bs.message = "";
             try
             {
-                string sql = string.Format("SELECT [Id],[category],[sku] FROM [jojosInventory].[dbo].[RawCategories]");
-                if (!String.IsNullOrEmpty(category)) { sql = sql + " AND category like '%" + category + "%'"; }
-                if (!String.IsNullOrEmpty(sku)) { sql = sql + " AND sku like '%" + sku + "%'"; }
+                // Ver la nota en CitySearch: faltaba el WHERE, así que filtrar rompía la consulta.
+                string sql = "SELECT [Id],[category],[sku] FROM [jojosInventory].[dbo].[RawCategories] WHERE 1=1";
+                if (!String.IsNullOrEmpty(category)) { sql += " AND category LIKE @category"; }
+                if (!String.IsNullOrEmpty(sku)) { sql += " AND sku LIKE @sku"; }
+                sql += " ORDER BY category, sku";
 
                 SqlCommand cmd = NewCommand(sql);
+                if (!String.IsNullOrEmpty(category)) { cmd.Parameters.AddWithValue("@category", "%" + category + "%"); }
+                if (!String.IsNullOrEmpty(sku)) { cmd.Parameters.AddWithValue("@sku", "%" + sku + "%"); }
                 using (SqlDataReader reader = cmd.ExecuteReader())
                 {
                     DataTable dataTable = new DataTable();

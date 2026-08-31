@@ -1,0 +1,78 @@
+@inject BcCustomers Customers
+
+<MudDialog>
+    <DialogContent>
+        @if (error != null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mb-3">@error</MudAlert>
+        }
+        <MudTextField @bind-Value="store" Label="Tienda" Immediate="true" Class="mb-3" />
+        <MudTextField @bind-Value="email" Label="Email" Immediate="true" Class="mb-3" />
+        <MudSelect @bind-Value="city" Label="Ciudad" Dense="true">
+            @foreach (string c in Lookup.City ?? new List<string>())
+            {
+                <MudSelectItem Value="@c">@c</MudSelectItem>
+            }
+        </MudSelect>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancelar">Cancelar</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="@(!Valido)" OnClick="Guardar">
+            Guardar
+        </MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    [Inject] private LookUp Lookup { get; set; } = default!;
+
+    /// <summary>Null para alta; el id del cliente para edición.</summary>
+    [Parameter] public string? CustomerId { get; set; }
+
+    private string store = string.Empty;
+    private string email = string.Empty;
+    private string city = string.Empty;
+    private string? error;
+
+    private bool Valido =>
+        store.Trim().Length > 0 && UtilityClass.IsValidEmail(email.Trim()) && city.Length > 0;
+
+    protected override void OnInitialized()
+    {
+        if (CustomerId == null) { return; }
+
+        Base bs = Customers.CustomerById(CustomerId);
+        if (bs.error) { error = bs.message; return; }
+        if (bs.objet is not DataTable dt || dt.Rows.Count == 0) { error = "No se encontró el cliente."; return; }
+
+        // Columnas por nombre y no por índice: la consulta hace SELECT * y el orden es
+        // Id, Store, email, IsDelete, City.
+        DataRow r = dt.Rows[0];
+        store = r["Store"]?.ToString() ?? string.Empty;
+        email = r["email"]?.ToString() ?? string.Empty;
+        city = r["City"]?.ToString() ?? string.Empty;
+    }
+
+    private void Guardar()
+    {
+        error = null;
+        if (CustomerId == null)
+        {
+            Base bs = Customers.CustomerAdd(store.Trim(), email.Trim(), city);
+            if (bs.error) { error = bs.message; return; }
+        }
+        else
+        {
+            // CustomerEdit devuelve bool, sin mensaje: no hay más detalle que dar.
+            if (!Customers.CustomerEdit(store.Trim(), email.Trim(), CustomerId, city))
+            {
+                error = "No se pudo guardar el cliente.";
+                return;
+            }
+        }
+        Dialog.Close(DialogResult.Ok(true));
+    }
+
+    private void Cancelar() => Dialog.Cancel();
+}

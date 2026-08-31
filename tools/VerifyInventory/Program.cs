@@ -327,6 +327,43 @@ Section("12. Login devuelve identidad y ACL, y resiste inyeccion");
           dbAuth.Login("' OR 1=1 --", "loquesea") == null, "la inyeccion funciono");
 }
 
+// ============================ 13. busquedas con filtro (WHERE faltante)
+// CitySearch y CategorySearch armaban "SELECT ... FROM tabla" y le concatenaban " AND ...",
+// asi que cualquier filtro producia SQL invalido. No se notaba porque las pantallas de
+// escritorio siempre llaman con cadena vacia y filtran en memoria.
+Section("13. Buscar con filtro no rompe la consulta");
+{
+    var dbF = new DbSingleton(Conn);
+    var lookupF = new LookUp(dbF);
+    var crud = new BcCrud(dbF, lookupF);
+    var custBc = new BcCustomers(dbF, lookupF);
+
+    Exec(@"DELETE FROM Cities; DELETE FROM RawCategories; DELETE FROM Customers;
+           INSERT INTO Cities (Name) VALUES ('MIAMI'), ('ORLANDO');
+           INSERT INTO RawCategories (Category, Sku) VALUES ('MAGNETS','CGN'), ('TRAYS','ZT');
+           INSERT INTO Customers (Store, email, City) VALUES ('ACME','a@a.com','MIAMI'), ('OTRO','o@o.com','ORLANDO');");
+
+    var ciudades = crud.CitySearch("MIA");
+    Check("CitySearch con filtro no da error", !ciudades.error, ciudades.message);
+    Check("CitySearch filtra (1 de 2)", (ciudades.objet as DataTable)?.Rows.Count == 1,
+          $"fueron {(ciudades.objet as DataTable)?.Rows.Count}");
+
+    var cats = crud.CategorySearch("MAGN", "");
+    Check("CategorySearch con filtro no da error", !cats.error, cats.message);
+    Check("CategorySearch filtra (1 de 2)", (cats.objet as DataTable)?.Rows.Count == 1,
+          $"fueron {(cats.objet as DataTable)?.Rows.Count}");
+
+    var clientes = custBc.CustomerSearch("", "", "ORLANDO");
+    Check("CustomerSearch filtra por ciudad", (clientes.objet as DataTable)?.Rows.Count == 1,
+          $"fueron {(clientes.objet as DataTable)?.Rows.Count}");
+
+    // Los filtros ahora van parametrizados.
+    var inyeccion = custBc.CustomerSearch("' OR 1=1 --", "", "");
+    Check("una comilla en el filtro no rompe ni amplia el resultado",
+          !inyeccion.error && (inyeccion.objet as DataTable)?.Rows.Count == 0,
+          inyeccion.error ? inyeccion.message : $"devolvio {(inyeccion.objet as DataTable)?.Rows.Count} filas");
+}
+
 Console.WriteLine("\n" + new string('-', 60));
 Console.WriteLine($"PASS: {pass}   FAIL: {fail}");
 return fail == 0 ? 0 : 1;

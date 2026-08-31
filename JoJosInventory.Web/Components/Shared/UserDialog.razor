@@ -1,0 +1,139 @@
+@inject BcUsers Users
+@inject BcLogin Accounts
+@inject LookUp Lookup
+
+<MudDialog>
+    <DialogContent>
+        @if (error != null)
+        {
+            <MudAlert Severity="Severity.Error" Class="mb-3">@error</MudAlert>
+        }
+        @if (passwordGenerada != null)
+        {
+            <MudAlert Severity="Severity.Success" Class="mb-3">
+                Usuario creado. Contraseña inicial: <b>@passwordGenerada</b><br />
+                Anótela ahora: no se vuelve a mostrar.
+            </MudAlert>
+        }
+
+        <MudTextField @bind-Value="userName" Label="Usuario" Immediate="true" Class="mb-3" />
+        <MudTextField @bind-Value="email" Label="Email" Immediate="true" Class="mb-3" />
+        <MudSelect @bind-Value="roleId" Label="Rol" Dense="true" Class="mb-3">
+            @foreach (var rol in Lookup.Roles ?? new Dictionary<int, string>())
+            {
+                <MudSelectItem Value="@rol.Key">@rol.Value</MudSelectItem>
+            }
+        </MudSelect>
+        <MudCheckBox @bind-Value="isActive" Label="Activo" />
+
+        @if (UserId != null)
+        {
+            <MudDivider Class="my-4" />
+            <MudText Typo="Typo.subtitle2" Class="mb-2">Restablecer contraseña</MudText>
+            <MudTextField @bind-Value="nuevaPassword" Label="Nueva contraseña"
+                          InputType="InputType.Password" Immediate="true" Class="mb-2" />
+            <MudButton Variant="Variant.Outlined" Disabled="@(nuevaPassword.Length < 6)"
+                       OnClick="RestablecerPassword">Cambiar contraseña</MudButton>
+            @if (passwordCambiada)
+            {
+                <MudAlert Severity="Severity.Success" Class="mt-2">Contraseña actualizada.</MudAlert>
+            }
+        }
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cerrar">Cerrar</MudButton>
+        @if (passwordGenerada == null)
+        {
+            <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="@(!Valido)" OnClick="Guardar">
+                Guardar
+            </MudButton>
+        }
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+
+    /// <summary>Null para alta; el id del usuario para edición.</summary>
+    [Parameter] public string? UserId { get; set; }
+
+    private string userName = string.Empty;
+    private string email = string.Empty;
+    private int roleId;
+    private bool isActive = true;
+    private string nuevaPassword = string.Empty;
+    private bool passwordCambiada;
+    private string? passwordGenerada;
+    private string? error;
+    private bool huboCambios;
+
+    private bool Valido =>
+        userName.Trim().Length > 3 && UtilityClass.IsValidEmail(email.Trim()) && roleId > 0;
+
+    protected override void OnInitialized()
+    {
+        if (UserId == null)
+        {
+            roleId = Lookup.Roles?.Keys.FirstOrDefault() ?? 0;
+            return;
+        }
+
+        Base bs = Users.UsersById(UserId);
+        if (bs.objet is not DataTable dt || dt.Rows.Count == 0) { error = "No se encontró el usuario."; return; }
+
+        // UserById devuelve UserId, UserName, Email, IsActive, RoleId, RoleName
+        DataRow r = dt.Rows[0];
+        userName = r[1]?.ToString() ?? string.Empty;
+        email = r[2]?.ToString() ?? string.Empty;
+        isActive = r[3] != DBNull.Value && (bool)r[3];
+        roleId = r[4] == DBNull.Value ? 0 : Convert.ToInt32(r[4]);
+    }
+
+    private void Guardar()
+    {
+        error = null;
+        if (UserId == null)
+        {
+            // Igual que el escritorio: se genera una contraseña inicial y se guarda su MD5.
+            // GenerateRandomString ahora usa RandomNumberGenerator, no System.Random.
+            string generada = UtilityClass.GenerateRandomString();
+            Base bs = Users.UserAdd(userName.Trim(), UtilityClass.CreateMD5(generada),
+                                    email.Trim(), isActive, roleId.ToString());
+            if (bs.error) { error = bs.message; return; }
+            passwordGenerada = generada;
+            huboCambios = true;
+            return;   // el diálogo queda abierto para que se pueda copiar la contraseña
+        }
+
+        // UserEdit devuelve bool, sin mensaje.
+        if (!Users.UserEdit(userName.Trim(), email.Trim(), isActive ? "1" : "0", roleId.ToString(), UserId))
+        {
+            error = "No se pudo guardar el usuario.";
+            return;
+        }
+        huboCambios = true;
+        Dialog.Close(DialogResult.Ok(true));
+    }
+
+    private void RestablecerPassword()
+    {
+        error = null;
+        passwordCambiada = false;
+        if (UserId == null) { return; }
+
+        if (!Accounts.SetNewPassword(UserId, nuevaPassword))
+        {
+            error = "No se pudo cambiar la contraseña.";
+            return;
+        }
+        nuevaPassword = string.Empty;
+        passwordCambiada = true;
+        huboCambios = true;
+    }
+
+    private void Cerrar()
+    {
+        if (huboCambios) { Dialog.Close(DialogResult.Ok(true)); }
+        else { Dialog.Cancel(); }
+    }
+}

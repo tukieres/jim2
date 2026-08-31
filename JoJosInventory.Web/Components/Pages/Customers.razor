@@ -1,11 +1,103 @@
 @page "/customers"
 @attribute [Authorize(Policy = Acl.Customers)]
-
-@* La policy es lo que protege la sección. En el escritorio el control de acceso era solo
-   ocultar el botón del menú, y los datos se cargaban antes de comprobarlo. *@
+@inject BcCustomers CustomersBc
+@inject IDialogService Dialogs
 
 <PageTitle>Customers — JoJos Inventory</PageTitle>
 
 <MudText Typo="Typo.h5" Class="mb-4">Customers</MudText>
 
-<MudAlert Severity="Severity.Info">Pendiente de portar.</MudAlert>
+<MudPaper Class="pa-3 mb-4" Elevation="0" Outlined="true">
+    <MudGrid Spacing="2">
+        <MudItem xs="12" sm="3">
+            <MudTextField @bind-Value="fStore" Label="Tienda" Immediate="true" />
+        </MudItem>
+        <MudItem xs="12" sm="3">
+            <MudTextField @bind-Value="fEmail" Label="Email" Immediate="true" />
+        </MudItem>
+        <MudItem xs="12" sm="2">
+            <MudTextField @bind-Value="fCity" Label="Ciudad" Immediate="true" />
+        </MudItem>
+        <MudItem xs="12" sm="4" Class="d-flex align-center gap-2 flex-wrap">
+            @* El filtro va al servidor. En el escritorio la consulta traía todo y filtraba
+               en memoria con DataTable.RowFilter, en cada tecla. *@
+            <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Search" OnClick="Buscar">Buscar</MudButton>
+            <MudButton Variant="Variant.Outlined" OnClick="Limpiar">Limpiar</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Success"
+                       StartIcon="@Icons.Material.Filled.Add" OnClick="@(() => Editar(null))">Nuevo</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Error" Disabled="@(seleccion.Count == 0)"
+                       StartIcon="@Icons.Material.Filled.Delete" OnClick="Borrar">
+                Borrar (@seleccion.Count)
+            </MudButton>
+        </MudItem>
+    </MudGrid>
+</MudPaper>
+
+@if (error != null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@error</MudAlert>
+}
+
+<DataTableGrid Table="@tabla" Loading="@cargando" Columns="@columnas"
+               Selectable="true" @bind-SelectedRows="seleccion"
+               EmptyText="No hay clientes que coincidan.">
+    <RowActions Context="row">
+        <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small"
+                       OnClick="@(() => Editar(row["Id"].ToString()))" />
+    </RowActions>
+</DataTableGrid>
+
+@code {
+    private string fStore = string.Empty, fEmail = string.Empty, fCity = string.Empty;
+    private DataTable? tabla;
+    private HashSet<DataRow> seleccion = new();
+    private bool cargando;
+    private string? error;
+
+    private readonly List<DataTableGrid.Column> columnas = new()
+    {
+        new("Store", "Tienda"),
+        new("email", "Email"),
+        new("City", "Ciudad"),
+    };
+
+    protected override void OnInitialized() => Buscar();
+
+    private void Buscar()
+    {
+        cargando = true;
+        error = null;
+        try
+        {
+            Base bs = CustomersBc.CustomerSearch(fStore.Trim(), fEmail.Trim(), fCity.Trim());
+            if (bs.error) { error = bs.message; tabla = null; }
+            else { tabla = bs.objet as DataTable; }
+            seleccion = new HashSet<DataRow>();
+        }
+        finally { cargando = false; }
+    }
+
+    private void Limpiar()
+    {
+        fStore = fEmail = fCity = string.Empty;
+        Buscar();
+    }
+
+    private async Task Editar(string? id)
+    {
+        var parametros = new DialogParameters<CustomerDialog> { { x => x.CustomerId, id } };
+        var dlg = await Dialogs.ShowAsync<CustomerDialog>(id == null ? "Nuevo cliente" : "Editar cliente", parametros);
+        var resultado = await dlg.Result;
+        if (resultado is { Canceled: false }) { Buscar(); }
+    }
+
+    private async Task Borrar()
+    {
+        if (!await Dialogs.ConfirmAsync("Confirmar", $"¿Borrar {seleccion.Count} cliente(s)?", "Borrar")) { return; }
+
+        Base bs = CustomersBc.CustomerDelete(DataTableGrid.IdList(seleccion));
+        if (bs.error) { error = bs.message; return; }
+        Buscar();
+    }
+}

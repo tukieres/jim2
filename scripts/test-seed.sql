@@ -55,7 +55,7 @@ WHERE P.Sku = 'GBO-01' AND RM.Sku = 'GBO-01';
 GO
 
 -- Clientes y órdenes
-INSERT INTO dbo.Customers (store, Email, City) VALUES
+INSERT INTO dbo.Customers (Store, email, City) VALUES
     ('OCEAN GIFTS', 'ocean@example.com', 'MIAMI'),
     ('SBJ 18 INC',  'sbj@example.com',   'KEY WEST');
 GO

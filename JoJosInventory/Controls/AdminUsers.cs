@@ -36,12 +36,11 @@ namespace JoJosInventory.Controls
 
             dgv.Columns["Id"].Visible = false;
             dgv.Columns["UserName"].HeaderText = "Username";
-            dgv.Columns["Password"].Visible = false;
+            // Password y Code ya no vienen en la consulta: se traían solo para ocultarlos aquí.
             dgv.Columns["Email"].HeaderText = "Email";
             dgv.Columns["IsActive"].HeaderText = "Active";
             dgv.Columns["IsDelete"].Visible = false;
             dgv.Columns["ResetPasswordRequired"].Visible = false;
-            dgv.Columns["Code"].Visible = false;
 
             DataGridViewButtonColumn btnColumn = new DataGridViewButtonColumn();
             btnColumn.Name = "Edit";

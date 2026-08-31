@@ -1,0 +1,94 @@
+@* Lista con alta en línea y borrado múltiple. Cubre las dos pestañas de "Categories and
+   Cities", que en el escritorio son Crud.cs y Cities.cs — 456 líneas entre ambas, casi
+   idénticas y ninguna con edición. *@
+
+<MudPaper Class="pa-3 mb-4" Elevation="0" Outlined="true">
+    <MudGrid Spacing="2" Justify="Justify.FlexStart">
+        @foreach (var campo in Fields)
+        {
+            <MudItem xs="12" sm="4">
+                <MudTextField @bind-Value="campo.Value" Label="@campo.Label" Immediate="true" />
+            </MudItem>
+        }
+        <MudItem xs="12" sm="4" Class="d-flex align-center gap-2">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!PuedeAgregar)"
+                       StartIcon="@Icons.Material.Filled.Add" OnClick="Agregar">Agregar</MudButton>
+            <MudButton Variant="Variant.Filled" Color="Color.Error" Disabled="@(seleccion.Count == 0)"
+                       StartIcon="@Icons.Material.Filled.Delete" OnClick="Borrar">
+                Borrar (@seleccion.Count)
+            </MudButton>
+        </MudItem>
+    </MudGrid>
+</MudPaper>
+
+@if (error != null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@error</MudAlert>
+}
+
+<DataTableGrid Table="@tabla" Loading="@cargando" Columns="@Columns"
+               Selectable="true" @bind-SelectedRows="seleccion"
+               EmptyText="Sin registros." />
+
+@code {
+    public class Field
+    {
+        public string Label { get; set; } = string.Empty;
+        public string Value { get; set; } = string.Empty;
+    }
+
+    [Parameter, EditorRequired] public IReadOnlyList<Field> Fields { get; set; } = Array.Empty<Field>();
+    [Parameter, EditorRequired] public IReadOnlyList<DataTableGrid.Column> Columns { get; set; } = Array.Empty<DataTableGrid.Column>();
+
+    /// <summary>Devuelve la lista completa.</summary>
+    [Parameter, EditorRequired] public Func<Base> Load { get; set; } = default!;
+
+    /// <summary>Da de alta con los valores de los campos, en orden.</summary>
+    [Parameter, EditorRequired] public Func<string[], Base> Add { get; set; } = default!;
+
+    /// <summary>Borra los ids en formato "(1,2,3)".</summary>
+    [Parameter, EditorRequired] public Func<string, Base> Delete { get; set; } = default!;
+
+    [Inject] private IDialogService Dialogs { get; set; } = default!;
+
+    private DataTable? tabla;
+    private HashSet<DataRow> seleccion = new();
+    private bool cargando;
+    private string? error;
+
+    // Mismo criterio que el escritorio: el botón se habilita con más de 3 caracteres.
+    private bool PuedeAgregar => Fields.All(f => f.Value.Trim().Length > 3);
+
+    protected override void OnInitialized() => Refrescar();
+
+    private void Refrescar()
+    {
+        cargando = true;
+        error = null;
+        try
+        {
+            Base bs = Load();
+            if (bs.error) { error = bs.message; tabla = null; }
+            else { tabla = bs.objet as DataTable; }
+            seleccion = new HashSet<DataRow>();
+        }
+        finally { cargando = false; }
+    }
+
+    private void Agregar()
+    {
+        Base bs = Add(Fields.Select(f => f.Value.Trim()).ToArray());
+        if (bs.error) { error = bs.message; return; }
+        foreach (var f in Fields) { f.Value = string.Empty; }
+        Refrescar();
+    }
+
+    private async Task Borrar()
+    {
+        if (!await Dialogs.ConfirmAsync("Confirmar", $"¿Borrar {seleccion.Count} registro(s)?", "Borrar")) { return; }
+
+        Base bs = Delete(DataTableGrid.IdList(seleccion));
+        if (bs.error) { error = bs.message; return; }
+        Refrescar();
+    }
+}

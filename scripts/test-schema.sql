@@ -1,16 +1,17 @@
-/* ============================================================================
+﻿/* ============================================================================
    Esquema de PRUEBA para jojosInventory (LocalDB)
 
-   NO es un dump de producción. Está derivado del SQL de Data/DbSingleton.cs:
-   de los INSERT sin lista de columnas (que fijan el orden) y de los índices
-   con que la UI lee los DataRow. Sirve para ejercitar la aritmética de
-   inventario contra el código real; los tipos exactos, nullabilidad, defaults
-   y las columnas que el código nunca nombra son aproximaciones.
+   Los tipos y el orden de columnas están tomados de sys.columns de PRODUCCIÓN
+   (consultado el 2026-08-31), no inferidos del código. Nombres, tipos, longitudes,
+   nulabilidad e identidad coinciden con la base real.
 
-   Las columnas que ningún query referencia van como ColN NULL, solo para
-   mantener el ORDEN posicional que los INSERT sin lista de columnas asumen.
+   Incluye las claves primarias y únicas reales (importan: sin ellas las tablas son
+   heaps y un UPDATE por Id bloquea la tabla entera). NO reproduce claves foráneas ni
+   triggers.
+   Sirve para ejercitar el comportamiento de la aplicación, no para validar el esquema.
 
    Uso: sqlcmd -S "(localdb)\MSSQLLocalDB" -i scripts\test-schema.sql
+        sqlcmd -S "(localdb)\MSSQLLocalDB" -i scripts\test-seed.sql   (datos de ejemplo)
    ============================================================================ */
 
 IF DB_ID('jojosInventory') IS NOT NULL
@@ -26,234 +27,251 @@ GO
 
 -- ---------------------------------------------------------------- inventario
 
--- INSERT INTO RawMaterial VALUES (Name, Sku, DueDate, CurrentAmount, 0, 0)
+-- OJO: CurrentAmount y AmountLocked son REAL en producción, no enteros. Las cantidades
+-- de inventario son coma flotante.
 CREATE TABLE dbo.RawMaterial (
-    Id            INT IDENTITY(1,1) PRIMARY KEY,
-    Name          NVARCHAR(200) NULL,
-    Sku           NVARCHAR(100) NULL,
-    DueDate       DATE          NULL,
-    CurrentAmount INT           NOT NULL DEFAULT 0,
-    AmountLocked  INT           NOT NULL DEFAULT 0,
-    IsDelete      BIT           NOT NULL DEFAULT 0
+    Id            BIGINT IDENTITY(1,1) NOT NULL,
+    Name          NVARCHAR(MAX)  NOT NULL,
+    Sku           NVARCHAR(MAX)  NULL,
+    DueDate       DATETIME2      NULL,
+    CurrentAmount REAL           NOT NULL,
+    AmountLocked  REAL           NOT NULL,
+    isDelete      BIT            NOT NULL DEFAULT 0,
+    CONSTRAINT PK_RawMaterial PRIMARY KEY CLUSTERED (Id)
 );
 
--- INSERT INTO Product VALUES (Name, Sku, ShortDescription, FullDescription,
---                             StockQuantity, NULL, City, NULL x5, IsDeleted)
--- Índices confirmados en PrintedProductsEdit_Load: 1=Name 2=Sku 3=ShortDesc
--- 4=FullDesc 5=StockQuantity 7=City
 CREATE TABLE dbo.Product (
-    Id               INT IDENTITY(1,1) PRIMARY KEY,
-    Name             NVARCHAR(200) NULL,
-    Sku              NVARCHAR(100) NULL,
+    Id               BIGINT IDENTITY(1,1) NOT NULL,
+    Name             NVARCHAR(400) NULL,
+    Sku              NVARCHAR(400) NOT NULL,
     ShortDescription NVARCHAR(400) NULL,
-    FullDescription  NVARCHAR(MAX) NULL,
-    StockQuantity    INT           NOT NULL DEFAULT 0,
-    Col6             NVARCHAR(100) NULL,
-    City             NVARCHAR(100) NULL,
-    Col8             NVARCHAR(100) NULL,
-    Col9             NVARCHAR(100) NULL,
-    Col10            NVARCHAR(100) NULL,
-    Col11            NVARCHAR(100) NULL,
-    Col12            NVARCHAR(100) NULL,
-    IsDeleted        BIT           NOT NULL DEFAULT 0
+    FullDescription  NVARCHAR(400) NULL,
+    StockQuantity    INT           NOT NULL,
+    ExternalId       INT           NULL,
+    City             NVARCHAR(400) NULL,
+    Typography       NVARCHAR(400) NULL,
+    PlateStatus      NVARCHAR(400) NULL,
+    MouldLocation    NVARCHAR(400) NULL,
+    MouldStatus      NVARCHAR(400) NULL,
+    ImpresionPad     NVARCHAR(400) NULL,
+    IsDeleted        BIT           NOT NULL DEFAULT 0,
+    CONSTRAINT PK_Product PRIMARY KEY CLUSTERED (Id)
 );
 
--- INSERT INTO ProductDefinition VALUES (IdProduct, IdRawMaterial, Quantity)
 CREATE TABLE dbo.ProductDefinition (
-    IdProduct     INT NOT NULL,
-    IdRawMaterial INT NOT NULL,
-    Quantity      INT NOT NULL
+    IdProduct     BIGINT NOT NULL,
+    IdRawMaterial BIGINT NOT NULL,
+    Quantity      INT    NOT NULL,
+    -- La PK compuesta hace imposibles las recetas duplicadas. Así está en producción.
+    CONSTRAINT PK_ProductDefinition PRIMARY KEY CLUSTERED (IdProduct, IdRawMaterial)
 );
 
--- INSERT INTO ManufacturingOrder VALUES (IdUser, IdProduct, Date, Status,
---                                        NULL, Quantity, 0)
 CREATE TABLE dbo.ManufacturingOrder (
-    Id         INT IDENTITY(1,1) PRIMARY KEY,
-    IdUser     INT      NULL,
-    IdProduct  INT      NOT NULL,
-    [Date]     DATE     NULL,
-    [Status]   INT      NOT NULL,
-    FinishDate DATE     NULL,
-    Quantity   INT      NOT NULL,
-    IsDeleted  BIT      NOT NULL DEFAULT 0
+    Id         BIGINT IDENTITY(1,1) NOT NULL,
+    IdUser     BIGINT    NOT NULL,
+    IdProduct  BIGINT    NOT NULL,
+    [Date]     DATETIME2 NOT NULL,
+    [Status]   BIGINT    NOT NULL,
+    FinishDate DATETIME2 NULL,
+    Quantity   INT       NOT NULL,
+    IsDeleted  BIT       NOT NULL DEFAULT 0,
+    CONSTRAINT PK_ManufacturingOrder PRIMARY KEY CLUSTERED (Id)
 );
 
 -- Snapshot de lo reservado (scripts/001-crear-manufacturingordermaterial.sql).
--- Se replica aquí para que la base de prueba nazca completa.
+-- Nota: se creó con INT mientras que los Id de las demás tablas son BIGINT.
 CREATE TABLE dbo.ManufacturingOrderMaterial (
-    Id                   INT IDENTITY(1,1) PRIMARY KEY,
+    Id                   INT IDENTITY(1,1) NOT NULL,
     IdManufacturingOrder INT NOT NULL,
     IdRawMaterial        INT NOT NULL,
     QtyReserved          INT NOT NULL,
+    CONSTRAINT PK_ManufacturingOrderMaterial PRIMARY KEY CLUSTERED (Id),
     CONSTRAINT UQ_ManufacturingOrderMaterial UNIQUE (IdManufacturingOrder, IdRawMaterial)
 );
-CREATE INDEX IX_ManufacturingOrderMaterial_Raw
-    ON dbo.ManufacturingOrderMaterial (IdRawMaterial);
+CREATE INDEX IX_ManufacturingOrderMaterial_Raw ON dbo.ManufacturingOrderMaterial (IdRawMaterial);
 
--- INSERT INTO Order_ManufacturingOrder_Mapping VALUES (IdOrder, IdManufacturingOrder, IdProduct)
 CREATE TABLE dbo.Order_ManufacturingOrder_Mapping (
-    IdOrder              INT NOT NULL,
-    IdManufacturingOrder INT NOT NULL,
-    IdProduct            INT NOT NULL
+    IdOrder              BIGINT NOT NULL,
+    IdManufacturingOrder BIGINT NOT NULL,
+    IdProduct            BIGINT NOT NULL,
+    CONSTRAINT PK_Order_ManufacturingOrder_Mapping PRIMARY KEY CLUSTERED (IdOrder, IdManufacturingOrder)
 );
 
 -- ------------------------------------------------------------ ordenes cliente
 
--- INSERT INTO [Order] VALUES (CustomerId, OrderNumber, ExternalId, 0, Date,
---                             Status, NULL, Comments, IdUser)
--- Índices confirmados en CustomerOrderEdit: 1=CustomerId 3=ExternalId 5=Date
--- 6=Status 8=Comments
 CREATE TABLE dbo.[Order] (
-    Id          INT IDENTITY(1,1) PRIMARY KEY,
-    CustomerId  INT           NULL,
-    OrderNumber NVARCHAR(100) NULL,
-    ExternalId  NVARCHAR(200) NULL,
+    Id          BIGINT IDENTITY(1,1) NOT NULL,
+    CustomerId  BIGINT        NOT NULL,
+    OrderNumber NVARCHAR(100) NOT NULL,
+    ExternalId  NVARCHAR(100) NULL,
     IsDelete    BIT           NOT NULL DEFAULT 0,
-    [Date]      DATE          NULL,
-    [Status]    INT           NOT NULL DEFAULT 1,
-    Col7        NVARCHAR(100) NULL,
+    [Date]      DATETIME2     NOT NULL,
+    [Status]    BIGINT        NOT NULL,
+    FinishDate  DATETIME2     NULL,
     Comments    NVARCHAR(MAX) NULL,
-    IdUser      INT           NULL
+    IdUser      BIGINT        NOT NULL,
+    CONSTRAINT PK_Order PRIMARY KEY CLUSTERED (Id)
 );
 
 CREATE TABLE dbo.OrderItems (
-    Id        INT IDENTITY(1,1) PRIMARY KEY,
-    IdOrder   INT NOT NULL,
-    IdProduct INT NOT NULL,
-    Quantity  INT NOT NULL,
-    [Status]  INT NOT NULL
+    Id        BIGINT IDENTITY(1,1) NOT NULL,
+    IdOrder   BIGINT NOT NULL,
+    IdProduct BIGINT NOT NULL,
+    Quantity  INT    NOT NULL,
+    [Status]  BIGINT NOT NULL,
+    CONSTRAINT PK_OrderItems PRIMARY KEY CLUSTERED (Id)
 );
 
 -- ------------------------------------------------------------------- mermas
 
 CREATE TABLE dbo.LostRawMaterial (
-    Id            INT IDENTITY(1,1) PRIMARY KEY,
-    IdRawMaterial INT NOT NULL,
-    Quantity      INT NOT NULL,
-    IdUser        INT NULL,
-    [Date]        DATE NULL,
-    Comments      NVARCHAR(MAX) NULL
+    Id            BIGINT IDENTITY(1,1) NOT NULL,
+    IdRawMaterial BIGINT        NOT NULL,
+    Quantity      INT           NOT NULL,
+    IdUser        BIGINT        NOT NULL,
+    [Date]        DATETIME2     NOT NULL,
+    Comments      NVARCHAR(600) NOT NULL,
+    CONSTRAINT PK_LostRawMaterial PRIMARY KEY CLUSTERED (Id)
 );
 
 CREATE TABLE dbo.LostProducts (
-    Id        INT IDENTITY(1,1) PRIMARY KEY,
-    IdProduct INT NOT NULL,
-    Quantity  INT NOT NULL,
-    IdUser    INT NULL,
-    [Date]    DATE NULL,
-    Comments  NVARCHAR(MAX) NULL
+    Id        BIGINT IDENTITY(1,1) NOT NULL,
+    IdProduct BIGINT        NOT NULL,
+    Quantity  INT           NOT NULL,
+    IdUser    BIGINT        NOT NULL,
+    [Date]    DATETIME2     NOT NULL,
+    Comments  NVARCHAR(500) NOT NULL,
+    CONSTRAINT PK_LostProducts PRIMARY KEY CLUSTERED (Id)
 );
 
 -- ------------------------------------------------------------------ lookups
+-- Los Id son BIGINT: DbSingleton los lee con reader.GetInt64(0).
 
 CREATE TABLE dbo.ManufacturingOrdersStatusType (
-    Id       INT PRIMARY KEY,
-    [Status] NVARCHAR(50) NOT NULL
+    Id             BIGINT IDENTITY(1,1) NOT NULL,
+    [Status]       NVARCHAR(50) NOT NULL,
+    IsActive       BIT NOT NULL DEFAULT 1,
+    IsSatisfactory BIT NOT NULL DEFAULT 1,
+    CONSTRAINT PK_ManufacturingOrdersStatusType PRIMARY KEY CLUSTERED (Id)
 );
+SET IDENTITY_INSERT dbo.ManufacturingOrdersStatusType ON;
 INSERT INTO dbo.ManufacturingOrdersStatusType (Id, [Status]) VALUES
     (2, 'Received'), (3, 'Processing'), (4, 'Finished'), (6, 'Cancelled');
+SET IDENTITY_INSERT dbo.ManufacturingOrdersStatusType OFF;
 
 CREATE TABLE dbo.OrderItemsStatusType (
-    Id   INT PRIMARY KEY,
-    Name NVARCHAR(50) NOT NULL
+    Id   BIGINT IDENTITY(1,1) NOT NULL,
+    Name NVARCHAR(50) NOT NULL,
+    CONSTRAINT PK_OrderItemsStatusType PRIMARY KEY CLUSTERED (Id)
 );
+SET IDENTITY_INSERT dbo.OrderItemsStatusType ON;
 INSERT INTO dbo.OrderItemsStatusType (Id, Name) VALUES
     (1, 'Pending'), (2, 'In process'), (3, 'Completed');
+SET IDENTITY_INSERT dbo.OrderItemsStatusType OFF;
 
+-- IsActive es NVARCHAR aquí, no BIT. Así está en producción.
 CREATE TABLE dbo.OrderStatusType (
-    Id       INT PRIMARY KEY,
+    Id       BIGINT IDENTITY(1,1) NOT NULL,
     [Status] NVARCHAR(50) NOT NULL,
-    IsDelete BIT NOT NULL DEFAULT 0
+    IsActive NVARCHAR(50) NOT NULL DEFAULT '1',
+    IsDelete BIT          NOT NULL DEFAULT 0,
+    CONSTRAINT PK_OrderStatusType PRIMARY KEY CLUSTERED (Id)
 );
-INSERT INTO dbo.OrderStatusType (Id, [Status], IsDelete) VALUES
-    (1, 'Pending', 0), (2, 'In process', 0), (3, 'Completed', 0);
+SET IDENTITY_INSERT dbo.OrderStatusType ON;
+INSERT INTO dbo.OrderStatusType (Id, [Status]) VALUES
+    (1, 'Pending'), (2, 'In process'), (3, 'Completed');
+SET IDENTITY_INSERT dbo.OrderStatusType OFF;
 
 -- -------------------------------------------------------- usuarios / clientes
 
 CREATE TABLE dbo.Users (
-    Id                     INT IDENTITY(1,1) PRIMARY KEY,
-    UserName               NVARCHAR(100) NULL,
-    [Password]             NVARCHAR(200) NULL,
-    Email                  NVARCHAR(200) NULL,
-    IsActive               BIT NOT NULL DEFAULT 1,
-    IsDelete               BIT NOT NULL DEFAULT 0,
-    ResetPasswordRequired  BIT NOT NULL DEFAULT 0,
-    code                   NVARCHAR(50) NULL
+    Id                    BIGINT IDENTITY(1,1) NOT NULL,
+    UserName              NVARCHAR(255) NOT NULL,
+    [Password]            NVARCHAR(MAX) NOT NULL,
+    Email                 NVARCHAR(255) NOT NULL,
+    IsActive              BIT NOT NULL DEFAULT 1,
+    IsDelete              BIT NOT NULL DEFAULT 0,
+    ResetPasswordRequired BIT NOT NULL DEFAULT 0,
+    code                  NVARCHAR(6) NULL,
+    CONSTRAINT PK_Users PRIMARY KEY CLUSTERED (Id),
+    CONSTRAINT UQ_UserName UNIQUE (UserName),
+    CONSTRAINT UQ_Email UNIQUE (Email)
 );
 SET IDENTITY_INSERT dbo.Users ON;
--- Contraseña 'test'. Guardada como el MD5 en mayúsculas que produce UtilityClass.CreateMD5,
--- para poder ejercitar el login real del arnés.
-INSERT INTO dbo.Users (Id, UserName, [Password], Email)
-VALUES (1, 'test', '098F6BCD4621D373CADE4E832627B4F6', 't@t.com');
+-- Contraseña 'test' en ambos, guardada como el MD5 en mayúsculas que produce
+-- UtilityClass.CreateMD5, para poder ejercitar el login real.
+INSERT INTO dbo.Users (Id, UserName, [Password], Email) VALUES
+    (1, 'test',  '098F6BCD4621D373CADE4E832627B4F6', 't@t.com'),
+    (2, 'sales', '098F6BCD4621D373CADE4E832627B4F6', 'sales@t.com');
 SET IDENTITY_INSERT dbo.Users OFF;
 
 CREATE TABLE dbo.Roles (
-    Id       INT IDENTITY(1,1) PRIMARY KEY,
-    RoleName NVARCHAR(100) NULL,
+    Id       BIGINT IDENTITY(1,1) NOT NULL,
+    RoleName NVARCHAR(MAX) NOT NULL,
     IsActive BIT NOT NULL DEFAULT 1,
-    IsDelete BIT NOT NULL DEFAULT 0
-);
-
-CREATE TABLE dbo.User_Role_Mapping (
-    IdUser INT NOT NULL,
-    IdRole INT NOT NULL
-);
-
--- ACL y Roles_ACL_Mapping no estaban en el repo: el vocabulario solo existía en producción.
--- Estos son los 9 códigos y los 2 roles reales, consultados el 2026-08-31.
--- Los usa la subconsulta de DbSingleton.Login para derivar el ACL del usuario.
-CREATE TABLE dbo.ACL (
-    Id   INT PRIMARY KEY,
-    Code NVARCHAR(20) NOT NULL
-);
-INSERT INTO dbo.ACL (Id, Code) VALUES
-    (1,'Au'), (2,'Bm'), (3,'Pp'), (4,'Dm'), (5,'Mo'), (6,'Co'), (7,'Cc'), (8,'Cu'), (9,'Rp');
-
-CREATE TABLE dbo.Roles_ACL_Mapping (
-    IdRole INT NOT NULL,
-    IdACL  INT NOT NULL
+    IsDelete BIT NOT NULL DEFAULT 0,
+    CONSTRAINT PK_Roles PRIMARY KEY CLUSTERED (Id)
 );
 SET IDENTITY_INSERT dbo.Roles ON;
 INSERT INTO dbo.Roles (Id, RoleName) VALUES (1, 'Administrator'), (2, 'Sales');
 SET IDENTITY_INSERT dbo.Roles OFF;
--- Administrator: los 9. Sales: Mo, Co, Cc.
+
+CREATE TABLE dbo.User_Role_Mapping (
+    IdUser BIGINT NOT NULL,
+    IdRole BIGINT NOT NULL
+);
+-- test -> Administrator (los 9 códigos), sales -> Sales (Mo, Co, Cc).
+-- En producción nadie tiene el rol Sales, así que la autorización parcial solo se puede
+-- ejercitar aquí.
+INSERT INTO dbo.User_Role_Mapping (IdUser, IdRole) VALUES (1, 1), (2, 2);
+
+-- ACL y Roles_ACL_Mapping no estaban en el repo: el vocabulario solo existía en producción.
+CREATE TABLE dbo.ACL (
+    Id      BIGINT IDENTITY(1,1) NOT NULL,
+    AclName NVARCHAR(MAX) NOT NULL,
+    Code    NVARCHAR(2)   NOT NULL,
+    CONSTRAINT PK_ACL PRIMARY KEY CLUSTERED (Id)
+);
+SET IDENTITY_INSERT dbo.ACL ON;
+INSERT INTO dbo.ACL (Id, AclName, Code) VALUES
+    (1,'Admin Users','Au'), (2,'Base Materials','Bm'), (3,'Printed Products','Pp'),
+    (4,'Damaged','Dm'), (5,'Manufacturing Orders','Mo'), (6,'Customer Orders','Co'),
+    (7,'Categories and Cities','Cc'), (8,'Customers','Cu'), (9,'Reports','Rp');
+SET IDENTITY_INSERT dbo.ACL OFF;
+
+CREATE TABLE dbo.Roles_ACL_Mapping (
+    IdRole BIGINT NOT NULL,
+    IdACL  BIGINT NOT NULL
+);
 INSERT INTO dbo.Roles_ACL_Mapping (IdRole, IdACL) VALUES
     (1,1),(1,2),(1,3),(1,4),(1,5),(1,6),(1,7),(1,8),(1,9),
     (2,5),(2,6),(2,7);
-INSERT INTO dbo.User_Role_Mapping (IdUser, IdRole) VALUES (1, 1);
 
--- INSERT INTO [dbo].[Customers] ([store],[Email],[IsDelete],[City])
 CREATE TABLE dbo.Customers (
-    Id       INT IDENTITY(1,1) PRIMARY KEY,
-    store    NVARCHAR(200) NULL,
-    Email    NVARCHAR(200) NULL,
-    IsDelete BIT NOT NULL DEFAULT 0,
-    City     NVARCHAR(100) NULL
+    Id       BIGINT IDENTITY(1,1) NOT NULL,
+    Store    NVARCHAR(MAX) NULL,
+    email    NVARCHAR(MAX) NOT NULL,
+    IsDelete BIT           NOT NULL DEFAULT 0,
+    City     NVARCHAR(400) NOT NULL,
+    CONSTRAINT PK_Customers PRIMARY KEY CLUSTERED (Id)
 );
-SET IDENTITY_INSERT dbo.Customers ON;
-INSERT INTO dbo.Customers (Id, store, Email, City) VALUES (1, 'Test Store', 'c@c.com', 'Test City');
-SET IDENTITY_INSERT dbo.Customers OFF;
 
--- INSERT INTO RawCategories VALUES (Name, Sku)  -- 2 columnas, sin Id
 CREATE TABLE dbo.RawCategories (
-    Name NVARCHAR(200) NULL,
-    Sku  NVARCHAR(100) NULL
+    Id       BIGINT IDENTITY(1,1) NOT NULL,
+    Category NVARCHAR(MAX) NOT NULL,
+    Sku      NVARCHAR(MAX) NOT NULL,
+    CONSTRAINT PK_RawCategories PRIMARY KEY CLUSTERED (Id)
 );
+INSERT INTO dbo.RawCategories (Category, Sku) VALUES
+    ('MAGNETS', 'CGN'), ('STICKERS IMPRESOS', 'SSFM'), ('BASE', 'FM307');
 
--- INSERT INTO Cities VALUES (City)  -- 1 columna
 CREATE TABLE dbo.Cities (
-    City NVARCHAR(100) NULL
+    Id   BIGINT IDENTITY(1,1) NOT NULL,
+    Name NVARCHAR(MAX) NOT NULL,
+    CONSTRAINT PK_Cities PRIMARY KEY CLUSTERED (Id)
 );
-INSERT INTO dbo.Cities (City) VALUES ('Test City');
+INSERT INTO dbo.Cities (Name) VALUES
+    ('MIAMI'), ('HOLLYWOOD'), ('KEY WEST'), ('FORT LAUDERDALE'), ('ORLANDO');
 GO
 
 PRINT 'Esquema de prueba creado.';
-
--- Segundo usuario con el rol Sales (Mo, Co, Cc). Contraseña 'test'.
--- En producción nadie tiene ese rol, así que la autorización parcial nunca se ha ejercitado.
-SET IDENTITY_INSERT dbo.Users ON;
-INSERT INTO dbo.Users (Id, UserName, [Password], Email)
-VALUES (2, 'sales', '098F6BCD4621D373CADE4E832627B4F6', 'sales@t.com');
-SET IDENTITY_INSERT dbo.Users OFF;
-INSERT INTO dbo.User_Role_Mapping (IdUser, IdRole) VALUES (2, 2);
-GO

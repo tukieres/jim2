@@ -105,15 +105,22 @@ namespace JoJosInventory.Classes
                 return false;
             }
         }
+        /// <summary>
+        /// Cadena aleatoria, usada para las contraseñas iniciales de usuarios nuevos.
+        /// <para>
+        /// Usa RandomNumberGenerator y no System.Random: este último se siembra con el reloj,
+        /// así que dos usuarios creados en el mismo instante podían recibir la misma
+        /// contraseña, y la secuencia es predecible para quien conozca el momento del alta.
+        /// </para>
+        /// </summary>
         public static string GenerateRandomString(int length = 6)
         {
             const string chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
             char[] stringChars = new char[length];
-            Random random = new Random();
 
             for (int i = 0; i < length; i++)
             {
-                stringChars[i] = chars[random.Next(chars.Length)];
+                stringChars[i] = chars[RandomNumberGenerator.GetInt32(chars.Length)];
             }
 
             return new string(stringChars);

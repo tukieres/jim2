@@ -7,7 +7,9 @@
 
 <MudTable Items="@VisibleRows" Dense="true" Hover="true" Striped="true" Bordered="false"
           FixedHeader="true" Height="@Height" Loading="@Loading"
-          RowsPerPage="50" Breakpoint="Breakpoint.None">
+          RowsPerPage="50" Breakpoint="Breakpoint.None"
+          MultiSelection="@Selectable" T="DataRow"
+          SelectedItems="@SelectedRows" SelectedItemsChanged="OnSelectionChanged">
     <ToolBarContent>
         @ToolBar
     </ToolBarContent>
@@ -52,6 +54,31 @@
     [Parameter] public bool Loading { get; set; }
     [Parameter] public string Height { get; set; } = "calc(100vh - 300px)";
     [Parameter] public string EmptyText { get; set; } = "Sin resultados.";
+
+    /// <summary>Muestra casillas de selección, para las pantallas con borrado múltiple.</summary>
+    [Parameter] public bool Selectable { get; set; }
+    [Parameter] public HashSet<DataRow> SelectedRows { get; set; } = new();
+    [Parameter] public EventCallback<HashSet<DataRow>> SelectedRowsChanged { get; set; }
+
+    private Task OnSelectionChanged(HashSet<DataRow> rows)
+    {
+        SelectedRows = rows;
+        return SelectedRowsChanged.InvokeAsync(rows);
+    }
+
+    /// <summary>
+    /// Arma la lista "(1,2,3)" que esperan los métodos *Delete. Los ids se parsean a long
+    /// antes de concatenarse: vienen del DataTable, pero acaban dentro de un IN sin
+    /// parametrizar, así que conviene que no puedan ser otra cosa que números.
+    /// </summary>
+    public static string IdList(IEnumerable<DataRow> rows, string idColumn = "Id")
+    {
+        var ids = rows.Select(r => r[idColumn])
+                      .Where(v => v != DBNull.Value)
+                      .Select(v => Convert.ToInt64(v))
+                      .Distinct();
+        return "(" + string.Join(",", ids) + ")";
+    }
 
     private IEnumerable<DataRow> VisibleRows =>
         Table == null ? Enumerable.Empty<DataRow>() : Table.Rows.Cast<DataRow>();

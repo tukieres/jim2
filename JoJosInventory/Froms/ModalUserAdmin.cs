@@ -112,7 +112,7 @@ namespace JoJosInventory.Froms
                     UserName = dr[1].ToString();
                     Email = dr[2].ToString();
                     IsActive = dr[3] != DBNull.Value && (bool)dr[3];
-                    RoleId = Int16.Parse(dr[4].ToString());
+                    RoleId = int.Parse(dr[4].ToString());
                     Role = dr[5].ToString();
 
                     cmbRoles.SelectedValue = RoleId;
