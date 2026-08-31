@@ -1,0 +1,83 @@
+@* Bitácora de mermas por rango de fechas. Las pantallas de escritorio de materia prima y de
+   producto impreso (LostRawBaseIndex y LostPrintedProducts, 139 líneas cada una) son copias
+   casi literales una de otra; aquí son la misma con distinto origen de datos. *@
+
+<MudPaper Class="pa-3 mb-4" Elevation="0" Outlined="true">
+    <MudGrid Spacing="2" Justify="Justify.FlexStart">
+        <MudItem xs="12" sm="4" md="3">
+            <MudDatePicker Label="Desde" @bind-Date="desde" DateFormat="dd/MM/yyyy" />
+        </MudItem>
+        <MudItem xs="12" sm="4" md="3">
+            <MudDatePicker Label="Hasta" @bind-Date="hasta" DateFormat="dd/MM/yyyy" />
+        </MudItem>
+        <MudItem xs="12" sm="4" md="6" Class="d-flex align-center gap-2">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary"
+                       StartIcon="@Icons.Material.Filled.Search" OnClick="Buscar">Buscar</MudButton>
+            <MudButton Variant="Variant.Outlined" OnClick="Limpiar">Limpiar</MudButton>
+        </MudItem>
+    </MudGrid>
+</MudPaper>
+
+@if (error != null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@error</MudAlert>
+}
+
+<DataTableGrid Table="@tabla" Loading="@cargando" Columns="@columnas"
+               EmptyText="No hay mermas registradas en ese rango." />
+
+@code {
+    /// <summary>Devuelve las mermas del rango. La página inyecta el Bc que corresponda.</summary>
+    [Parameter, EditorRequired] public Func<DateOnly, DateOnly, Base> Search { get; set; } = default!;
+
+    /// <summary>Nombre de la columna con el nombre del artículo: difiere entre las dos consultas.</summary>
+    [Parameter, EditorRequired] public string ItemColumn { get; set; } = default!;
+
+    [Parameter] public string ItemTitle { get; set; } = "Artículo";
+
+    private DateTime? desde;
+    private DateTime? hasta;
+    private DataTable? tabla;
+    private bool cargando;
+    private string? error;
+
+    private List<DataTableGrid.Column> columnas = new();
+
+    protected override void OnInitialized()
+    {
+        columnas = new()
+        {
+            new(ItemColumn, ItemTitle),
+            new("UserName", "Usuario"),
+            new("Quantity", "Cantidad perdida", Numeric: true),
+            new("Date", "Fecha"),
+            new("Comments", "Comentarios"),
+        };
+        Limpiar();
+    }
+
+    // Mismo rango por defecto que el escritorio: último mes hasta hoy.
+    private void Limpiar()
+    {
+        desde = DateTime.Today.AddMonths(-1);
+        hasta = DateTime.Today;
+        Buscar();
+    }
+
+    private void Buscar()
+    {
+        if (desde == null || hasta == null) { return; }
+        cargando = true;
+        error = null;
+        try
+        {
+            Base bs = Search(DateOnly.FromDateTime(desde.Value), DateOnly.FromDateTime(hasta.Value));
+            if (bs.error) { error = bs.message; tabla = null; }
+            else { tabla = bs.objet as DataTable; }
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+}

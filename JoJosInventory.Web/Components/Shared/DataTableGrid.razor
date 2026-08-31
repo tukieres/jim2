@@ -1,0 +1,68 @@
+@using System.Globalization
+
+@* Renderiza el DataTable que devuelven los métodos de DbSingleton.
+   La capa de datos entrega DataTable en Base.objet; mapear los diez módulos a modelos
+   tipados sería reescribir la capa entera, así que la grilla trabaja con el DataTable y cada
+   página declara qué columnas mostrar y cómo llamarlas. *@
+
+<MudTable Items="@VisibleRows" Dense="true" Hover="true" Striped="true" Bordered="false"
+          FixedHeader="true" Height="@Height" Loading="@Loading"
+          RowsPerPage="50" Breakpoint="Breakpoint.None">
+    <ToolBarContent>
+        @ToolBar
+    </ToolBarContent>
+    <HeaderContent>
+        @foreach (var col in Columns)
+        {
+            <MudTh Style="@(col.Numeric ? "text-align:right" : null)">@col.Title</MudTh>
+        }
+        @if (RowActions != null)
+        {
+            <MudTh Style="width:1%"></MudTh>
+        }
+    </HeaderContent>
+    <RowTemplate>
+        @foreach (var col in Columns)
+        {
+            <MudTd DataLabel="@col.Title" Style="@(col.Numeric ? "text-align:right" : null)">
+                @Format(context, col)
+            </MudTd>
+        }
+        @if (RowActions != null)
+        {
+            <MudTd>@RowActions(context)</MudTd>
+        }
+    </RowTemplate>
+    <PagerContent>
+        <MudTablePager PageSizeOptions="new[] { 25, 50, 100, 250 }" />
+    </PagerContent>
+    <NoRecordsContent>
+        <MudText Class="pa-4">@EmptyText</MudText>
+    </NoRecordsContent>
+</MudTable>
+
+@code {
+    /// <summary>Una columna a mostrar: el nombre en el DataTable y el encabezado visible.</summary>
+    public record Column(string Name, string Title, bool Numeric = false, string? Format = null);
+
+    [Parameter] public DataTable? Table { get; set; }
+    [Parameter, EditorRequired] public IReadOnlyList<Column> Columns { get; set; } = Array.Empty<Column>();
+    [Parameter] public RenderFragment? ToolBar { get; set; }
+    [Parameter] public RenderFragment<DataRow>? RowActions { get; set; }
+    [Parameter] public bool Loading { get; set; }
+    [Parameter] public string Height { get; set; } = "calc(100vh - 300px)";
+    [Parameter] public string EmptyText { get; set; } = "Sin resultados.";
+
+    private IEnumerable<DataRow> VisibleRows =>
+        Table == null ? Enumerable.Empty<DataRow>() : Table.Rows.Cast<DataRow>();
+
+    private string Format(DataRow row, Column col)
+    {
+        if (!row.Table.Columns.Contains(col.Name)) { return string.Empty; }
+        object v = row[col.Name];
+        if (v == DBNull.Value || v == null) { return string.Empty; }
+        if (col.Format != null && v is IFormattable f) { return f.ToString(col.Format, CultureInfo.CurrentCulture); }
+        if (v is DateTime d) { return d.ToString("d", CultureInfo.CurrentCulture); }
+        return v.ToString() ?? string.Empty;
+    }
+}

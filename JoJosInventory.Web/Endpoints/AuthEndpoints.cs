@@ -28,8 +28,15 @@ public static class AuthEndpoints
     public static void MapAuthEndpoints(this WebApplication app)
     {
         app.MapGet("/login", (HttpContext ctx, IAntiforgery af, string? returnUrl) =>
-            Results.Content(LoginPage(af.GetAndStoreTokens(ctx).RequestToken, returnUrl, null), "text/html"))
-           .AllowAnonymous();
+        {
+            // Si ya hay sesión, al inicio. Mostrar el formulario aquí lleva a un estado
+            // confuso: se entra con otro usuario y la sesión anterior sigue siendo la buena.
+            if (ctx.User.Identity?.IsAuthenticated == true)
+            {
+                return Results.Redirect("/");
+            }
+            return Results.Content(LoginPage(af.GetAndStoreTokens(ctx).RequestToken, returnUrl, null), "text/html");
+        }).AllowAnonymous();
 
         app.MapPost("/login", async (HttpContext ctx, IAntiforgery af, BcLogin accounts) =>
         {

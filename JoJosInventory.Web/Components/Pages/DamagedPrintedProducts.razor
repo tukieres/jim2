@@ -1,11 +1,11 @@
 @page "/damaged/printed-products"
 @attribute [Authorize(Policy = Acl.Damaged)]
-
-@* La policy es lo que protege la sección. En el escritorio el control de acceso era solo
-   ocultar el botón del menú, y los datos se cargaban antes de comprobarlo. *@
+@inject BcPrinted Printed
 
 <PageTitle>Damaged Printed Products — JoJos Inventory</PageTitle>
 
 <MudText Typo="Typo.h5" Class="mb-4">Damaged Printed Products</MudText>
 
-<MudAlert Severity="Severity.Info">Pendiente de portar.</MudAlert>
+<DamagedLog Search="@Printed.LostPrintedSearch"
+            ItemColumn="ProductName"
+            ItemTitle="Producto" />
