@@ -231,9 +231,9 @@ namespace JoJosInventory.Controls
                 {
                     dpDate.Value = DateTime.Parse(dr[5].ToString());
                     txtOrderSource.Text = dr[3].ToString();
-                    h = Int16.Parse(dr[1].ToString());
+                    h = int.Parse(dr[1].ToString());
                     cmbCustomer.SelectedValue = h;
-                    h = Int16.Parse(dr[6].ToString());
+                    h = int.Parse(dr[6].ToString());
                     cmbStatus.SelectedValue = h;
                     if (h == 3) { pnData.Enabled = false; /*dgv.Enabled = false;*/} //if is completed
                     txtComments.Text = dr[8].ToString();

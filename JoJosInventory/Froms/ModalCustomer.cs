@@ -62,7 +62,7 @@ namespace JoJosInventory.Froms
             {
                 foreach (DataRow dr in dtb.Rows)
                 {
-                    Id = Int16.Parse(dr[0].ToString());
+                    Id = int.Parse(dr[0].ToString());
                     store = dr[1].ToString();
                     Email = dr[2].ToString();
                     City = dr[4].ToString();

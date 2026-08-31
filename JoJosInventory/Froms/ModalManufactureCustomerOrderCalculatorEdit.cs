@@ -300,7 +300,8 @@ namespace JoJosInventory.Froms
                 foreach (DataGridViewRow row in dgv2.Rows)
                 {
                     string omomValue = row.Cells["omom"].Value.ToString();
-                    if (omomValue == IMOrder.ToString() || cmbStatus.SelectedValue.ToString() == "4")
+                    // Solo marcar checkbox si la orden ya está mapeada a esta manufactura
+                    if (omomValue == IMOrder.ToString())
                     {
                         DataGridViewCheckBoxCell chkCell = (DataGridViewCheckBoxCell)row.Cells["Add"];
                         chkCell.Value = true;
