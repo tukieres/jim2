@@ -4,10 +4,11 @@ namespace JoJosInventory.Classes
 {
     public class BcCustomerOrder
     {
-        DbSingleton myDb = DbSingleton.Instance;
+        private readonly DbSingleton myDb;
         private static BcCustomerOrder? instance = null;
-        private BcCustomerOrder()
+        public BcCustomerOrder(DbSingleton db)
         {
+            myDb = db;
         }
         public static BcCustomerOrder Instance
         {
@@ -15,7 +16,7 @@ namespace JoJosInventory.Classes
             {
                 if (instance == null)
                 {
-                    instance = new BcCustomerOrder();
+                    instance = new BcCustomerOrder(DbSingleton.Instance);
                 }
                 return instance;
             }

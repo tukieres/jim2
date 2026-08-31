@@ -5,8 +5,8 @@ namespace JoJosInventory.Classes
 {
     public class BcRaw
     {
-        DbSingleton myDb = DbSingleton.Instance;
-        LookUp lookup = LookUp.Instance;
+        private readonly DbSingleton myDb;
+        private readonly LookUp lookup;
         private static BcRaw? instance = null;
         public Base LostBaseMaterialAdd(string IdRaw, string LostQty, string IdUser, DateOnly dDate, string Comments)
         {
@@ -45,8 +45,10 @@ namespace JoJosInventory.Classes
             return myDb.BaseMaterialSearch(category, Duedate, SKU); 
         }
 
-        private BcRaw()
+        public BcRaw(DbSingleton db, LookUp lookUp)
         {
+            myDb = db;
+            lookup = lookUp;
         }
         public static BcRaw Instance
         {
@@ -54,7 +56,7 @@ namespace JoJosInventory.Classes
             {
                 if (instance == null)
                 {
-                    instance = new BcRaw();
+                    instance = new BcRaw(DbSingleton.Instance, LookUp.Instance);
                 }
                 return instance;
             }

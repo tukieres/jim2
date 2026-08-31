@@ -5,8 +5,8 @@ namespace JoJosInventory.Classes
 {
     public class BcCrud
     {
-        DbSingleton myDb = DbSingleton.Instance;
-        LookUp lookup = LookUp.Instance;
+        private readonly DbSingleton myDb;
+        private readonly LookUp lookup;
         private static BcCrud? instance = null;
         public Base CityAdd(string city)
         {
@@ -32,8 +32,10 @@ namespace JoJosInventory.Classes
         {
             return myDb.CategorySearch(category, sku);
         }
-        private BcCrud()
+        public BcCrud(DbSingleton db, LookUp lookUp)
         {
+            myDb = db;
+            lookup = lookUp;
         }
         public static BcCrud Instance
         {
@@ -41,7 +43,7 @@ namespace JoJosInventory.Classes
             {
                 if (instance == null)
                 {
-                    instance = new BcCrud();
+                    instance = new BcCrud(DbSingleton.Instance, LookUp.Instance);
                 }
                 return instance;
             }

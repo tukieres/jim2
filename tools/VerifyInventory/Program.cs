@@ -30,6 +30,7 @@ void Section(string s) => Console.WriteLine($"\n=== {s} ===");
 int Scalar(string sql)
 {
     using var c = new SqlCommand(sql, new SqlConnection(Conn));
+    c.CommandTimeout = 5;   // que un bloqueo falle rápido en vez de colgar el arnés 30s
     c.Connection.Open();
     var o = c.ExecuteScalar();
     c.Connection.Close();
@@ -45,6 +46,10 @@ void Exec(string sql)
 }
 
 int Locked(int rawId) => Scalar($"SELECT AmountLocked FROM RawMaterial WHERE Id={rawId}");
+
+// Lectura sucia: para mirar una fila que otra conexión tiene bloqueada con una transacción
+// abierta. Una lectura normal se quedaría esperando al lock.
+int LockedDirty(int rawId) => Scalar($"SELECT AmountLocked FROM RawMaterial WITH (NOLOCK) WHERE Id={rawId}");
 int OnHand(int rawId) => Scalar($"SELECT CurrentAmount FROM RawMaterial WHERE Id={rawId}");
 int Stock(int prodId) => Scalar($"SELECT StockQuantity FROM Product WHERE Id={prodId}");
 int Snap(int mo, int rawId) => Scalar($"SELECT ISNULL(SUM(QtyReserved),0) FROM ManufacturingOrderMaterial WHERE IdManufacturingOrder={mo} AND IdRawMaterial={rawId}");
@@ -241,6 +246,85 @@ Reset();
     Check("devuelve error", r.error, "no devolvió error");
     Check("mensaje explica el status", r.message.Contains("Unsupported"), r.message);
     Check("AmountLocked intacto en 20", Locked(a) == 20, $"fue {Locked(a)}");
+}
+
+// ==================== 11. aislamiento entre instancias (prerrequisito web)
+// En un servidor cada peticion recibe su propia instancia. Antes esto era imposible:
+// DbSingleton tenia constructor privado, una sola conexion de proceso y una transaccion
+// ambiental compartida, y DbSingleton.Login escribia la identidad en BcLogin.Instance.
+Section("11. Dos instancias no comparten conexion, transaccion ni identidad");
+Reset();
+{
+    var (p, a, b) = SeedProduct();
+
+    // Dos "peticiones" independientes, cada una con su conexion.
+    var dbA = new DbSingleton(Conn);
+    var dbB = new DbSingleton(Conn);
+    var morderA = new BcManufactureOrder(dbA);
+    var morderB = new BcManufactureOrder(dbB);
+
+    // A abre una unidad de trabajo y reserva sin confirmar.
+    Check("A abre unidad de trabajo", !morderA.BeginWork().error);
+    var resA = morderA.ManufactureOrder_RawMaterialReserve("999", a.ToString(), "50");
+    Check("A reserva dentro de su transaccion", !resA.error, resA.message);
+
+    // B, en paralelo, tiene que poder trabajar. Con la conexion compartida de antes esto
+    // fallaba: un comando sin enlistar en la transaccion pendiente lanza.
+    var resB = morderB.ManufactureOrder_RawMaterialReserve("998", b.ToString(), "7");
+    Check("B escribe mientras A tiene una transaccion abierta", !resB.error, resB.message);
+    Check("B ve su propio cambio (7)", Locked(b) == 7, $"fue {Locked(b)}");
+
+    // La fila de A esta bloqueada por su transaccion, asi que una lectura normal desde otra
+    // conexion se quedaria esperando. Lectura sucia para observar que el cambio esta pendiente
+    // pero no confirmado.
+    Check("el cambio de A esta pendiente en su transaccion (50)", LockedDirty(a) == 50, $"fue {LockedDirty(a)}");
+
+    // A revierte: solo debe desaparecer lo suyo.
+    morderA.RollbackWork();
+    Check("tras revertir A, su reserva no quedo", Locked(a) == 0, $"fue {Locked(a)}");
+    Check("lo de B sobrevive al rollback de A", Locked(b) == 7, $"fue {Locked(b)}");
+
+    // Identidad: dos sesiones distintas sobre la misma base.
+    var loginA = new BcLogin(dbA);
+    var loginB = new BcLogin(dbB);
+    loginA.Id = "1"; loginA.Username = "usuarioA";
+    loginB.Id = "2"; loginB.Username = "usuarioB";
+    Check("cada BcLogin guarda su propia identidad",
+          loginA.Username == "usuarioA" && loginB.Username == "usuarioB",
+          $"A={loginA.Username} B={loginB.Username}");
+
+    // Autenticar no debe tocar la sesion de proceso.
+    string antes = BcLogin.Instance.Username;
+    dbA.Login("noexiste", "noexiste");
+    Check("autenticar no escribe BcLogin.Instance", BcLogin.Instance.Username == antes,
+          $"paso de '{antes}' a '{BcLogin.Instance.Username}'");
+}
+
+// ================================= 12. login y derivacion de ACL
+// El usuario 'test' del esquema de prueba tiene rol Administrator, que da los 9 codigos.
+Section("12. Login devuelve identidad y ACL, y resiste inyeccion");
+{
+    var dbAuth = new DbSingleton(Conn);
+
+    var ok = dbAuth.Login("test", "test");
+    Check("credenciales correctas autentican", ok != null, "devolvio null");
+    if (ok != null)
+    {
+        Check("trae el usuario", ok.Username == "test", $"fue '{ok.Username}'");
+        Check("trae el email", ok.Email == "t@t.com", $"fue '{ok.Email}'");
+        Check("deriva los 9 codigos ACL", ok.AclCodes.Count() == 9, $"fueron {ok.AclCodes.Count()}: {ok.ACLs}");
+        Check("los codigos son tokens, no una subcadena suelta",
+              ok.AclCodes.OrderBy(c => c).SequenceEqual(new[] { "Au","Bm","Cc","Co","Cu","Dm","Mo","Pp","Rp" }),
+              ok.ACLs);
+    }
+
+    Check("contrasena incorrecta no autentica", dbAuth.Login("test", "malo") == null);
+
+    // El usuario iba interpolado en el WHERE: esto entraba como cualquiera.
+    Check("inyeccion clasica en el usuario no autentica",
+          dbAuth.Login("test' OR '1'='1", "loquesea") == null, "la inyeccion funciono");
+    Check("inyeccion cerrando la consulta no autentica",
+          dbAuth.Login("' OR 1=1 --", "loquesea") == null, "la inyeccion funciono");
 }
 
 Console.WriteLine("\n" + new string('-', 60));

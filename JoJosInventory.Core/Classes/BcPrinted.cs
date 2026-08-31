@@ -5,8 +5,8 @@ namespace JoJosInventory.Classes
 {
     public class BcPrinted
     {
-        DbSingleton myDb = DbSingleton.Instance;
-        LookUp lookup = LookUp.Instance;
+        private readonly DbSingleton myDb;
+        private readonly LookUp lookup;
 
         private static BcPrinted? instance = null;
         public Base LostPrintedProductsAdd(string IdProduct, string LostQty, string IdUser, DateOnly dDate, string Comments)
@@ -68,8 +68,10 @@ namespace JoJosInventory.Classes
         {
             return myDb.PrintedProductsSearch(category, city, SKU, description);
         }
-        private BcPrinted()
+        public BcPrinted(DbSingleton db, LookUp lookUp)
         {
+            myDb = db;
+            lookup = lookUp;
         }
         public static BcPrinted Instance
         {
@@ -77,7 +79,7 @@ namespace JoJosInventory.Classes
             {
                 if (instance == null)
                 {
-                    instance = new BcPrinted();
+                    instance = new BcPrinted(DbSingleton.Instance, LookUp.Instance);
                 }
                 return instance;
             }

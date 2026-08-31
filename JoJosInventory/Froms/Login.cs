@@ -16,7 +16,10 @@ namespace JoJosInventory.Froms
         private void TryLogin()
         {
             this.Cursor = Cursors.WaitCursor;
-            if (login.Login(txtUserName.Text, txtPassword.Text) && btnLogin.Enabled)
+            // btnLogin.Enabled va primero para que corte antes de autenticar: al revés, se
+            // validaban las credenciales y se dejaba la sesión cargada aunque el botón
+            // estuviera deshabilitado (Enter en los textbox llama aquí sin mirar el botón).
+            if (btnLogin.Enabled && login.SignIn(txtUserName.Text, txtPassword.Text))
             {
                 MainForm newMain = new MainForm();
                 newMain.FormClosed += new FormClosedEventHandler(NewMain_FormClosed);

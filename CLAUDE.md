@@ -11,25 +11,53 @@ dotnet build JoJosInventory.sln
 # Build in Release mode
 dotnet build JoJosInventory.sln -c Release
 
-# Run the application
+# Run the desktop application
 dotnet run --project JoJosInventory/JoJosInventory.csproj
 ```
 
 ## Project Overview
 
-JoJosInventory is a Windows Forms inventory management application built with .NET 6.0. It manages printed products, raw materials (base materials), customer orders, and manufacturing orders for a printing business.
+JoJosInventory manages printed products, raw materials (base materials), customer orders and
+manufacturing orders for a printing business with shops in several cities. The desktop app is
+Windows Forms; a Blazor Server web app is being built alongside it, sharing the same data layer.
+
+The database is small: the largest table is ~11k rows and there are 6 active users.
+
+## Projects
+
+| Project | TFM | What it is |
+|---|---|---|
+| `JoJosInventory.Core` | net8.0 | Data + business layer. **No UI dependencies** — keep it that way |
+| `JoJosInventory` | net8.0-windows | The WinForms desktop app |
+| `tools/VerifyInventory` | net8.0 | Test harness for the inventory arithmetic (see below) |
+
+Anything that needs `System.Windows.Forms` belongs in the desktop project, not in Core.
+`Classes/UiUtility.cs` exists for exactly that reason.
 
 ## Architecture
 
-### Three-Layer Pattern
-- **Forms/Controls (UI)**: `Froms/` and `Controls/` folders contain Windows Forms and UserControls
-- **Business Classes (Bc*)**: `Classes/Bc*.cs` files handle business logic, each as a singleton
-- **Data Layer**: `Data/DbSingleton.cs` is a singleton that manages all SQL Server database operations
+### Layers
+- **UI**: `JoJosInventory/Froms/` and `JoJosInventory/Controls/` (note the `Froms` typo)
+- **Business (`Bc*`)**: `JoJosInventory.Core/Classes/Bc*.cs` — thin facades over the data layer
+- **Data**: `JoJosInventory.Core/Data/DbSingleton.cs` — every SQL query in the app lives here
 
-### Key Singletons
-- `DbSingleton` (`Data/DbSingleton.cs`): Central database access - all SQL queries are defined here
-- `BcLogin` (`Classes/BcLogin.cs`): Holds current user session (Id, Username, Email, ACLs)
-- `LookUp` (`Data/LookUp.cs`): Caches dropdown/lookup data (categories, cities, order statuses, customers)
+### Construction: injectable, with a static shim for the desktop
+`DbSingleton`, `LookUp` and every `Bc*` take their dependencies through a constructor, so the
+web can register them in the DI container (`DbSingleton` and `Bc*` scoped, `LookUp` singleton).
+
+Each also keeps a static `Instance` for the desktop, which is a single-user process.
+**Web code must never use `.Instance`** — those static fields would be shared across concurrent
+requests.
+
+### Sessions
+`BcLogin` holds the current user in the desktop. `DbSingleton.Login` does *not* write it: it
+returns an `AuthenticatedUser` and the caller decides where to keep it (`BcLogin.SignIn` for the
+desktop, cookie claims for the web).
+
+### Unit of work
+`DbSingleton.BeginWork()` / `CommitWork()` / `RollbackWork()` open an ambient transaction that
+every command on that instance enlists in. Use it whenever a UI action writes to more than one
+table — the manufacturing save touches five. It is not reentrant: one unit of work per instance.
 
 ### Response Pattern
 All database methods return a `Base` object (`Classes/Base.cs`):
@@ -40,23 +68,53 @@ public class Base {
     public object objet { get; set; }  // Contains DataTable or other result data
 }
 ```
+`objet` is almost always a `DataTable`, cast at the call site.
 
-### Navigation Flow
-1. `Login.cs` authenticates user and initializes database connection
-2. `MainForm.cs` hosts the main navigation menu
-3. Menu buttons swap UserControls in/out of `pnMain` panel based on button tags (Bm, Pp, Co, Mo, etc.)
+### Navigation Flow (desktop)
+1. `Login.cs` authenticates and initializes the database connection
+2. `MainForm.cs` hosts the navigation menu
+3. Menu buttons swap UserControls in and out of `pnMain` based on button tags
 
 ### Access Control
-Menu visibility is controlled by ACL codes stored in `BcLogin.ACLs`. Each Panel in the menu has a Tag that is checked against the user's ACL string.
+ACL codes come from `ACL` / `Roles_ACL_Mapping` / `Roles` / `User_Role_Mapping`, derived at login.
+There are 9 codes and 2 roles (Administrator, Sales).
+
+**The desktop only uses them to show or hide menu panels** (`MainForm.cs`) — nothing else checks
+them, and every screen's data is already loaded before the check runs. The web must enforce them
+per page and per endpoint.
 
 ## Database
 
-- SQL Server database named `jojosInventory`
-- Connection string retrieved from external API and decrypted at runtime
-- Key tables: Product, RawMaterial, Order, OrderItems, ManufacturingOrder, Customers, Users
+- SQL Server database `jojosInventory`, reachable at `10.26.48.28` over ZeroTier
+- Connection string is fetched from an external API and decrypted at runtime (`Login.cs`)
+- Key tables: Product, RawMaterial, Order, OrderItems, ManufacturingOrder,
+  ManufacturingOrderMaterial, ProductDefinition, Customers, Users
 
 ### Soft Delete Pattern
-Most tables use `IsDelete` or `IsDeleted` flags instead of hard deletes.
+Most tables use `IsDelete` or `IsDeleted` flags instead of hard deletes. **Filter on them** —
+forgetting to is an easy way to double-count or to "find" duplicates that are just deleted rows.
+
+### Inventory invariants
+- `RawMaterial.AmountLocked` = material reserved by open manufacturing orders, and must equal
+  the sum of that order's rows in `ManufacturingOrderMaterial`
+- Available raw material is `CurrentAmount - AmountLocked`
+- Reserve and release must always come from the same source. Never recompute a release from the
+  current `ProductDefinition` — the recipe may have changed since the order was created
+
+`scripts/` holds the database migrations and repair scripts; read `scripts/README.md` first,
+the execution order matters.
+
+## Testing
+
+```bash
+sqlcmd -S "(localdb)\MSSQLLocalDB" -i scripts\test-schema.sql   # base de prueba desechable
+dotnet run --project tools\VerifyInventory
+```
+
+`tools/VerifyInventory` exercises the real `Bc*`/`DbSingleton` methods against a throwaway
+LocalDB database and asserts on the inventory columns. **Run it after any change to Core.**
+`scripts/test-schema.sql` is reconstructed from the code, not a production dump — good enough
+for arithmetic, not a substitute for testing against a real backup.
 
 ## Module Tags Reference
 
@@ -72,3 +130,5 @@ Most tables use `IsDelete` or `IsDeleted` flags instead of hard deletes.
 | Cc | CRUD (Categories/Cities) | Crud |
 | Cu | Customers | Customers |
 | Rp | Reports | Reports |
+
+Note the ACL code for both damaged screens is `Dm`, not `DmBm`/`DmPp` — those are button tags.

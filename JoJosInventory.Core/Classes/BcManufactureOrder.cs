@@ -4,10 +4,11 @@ namespace JoJosInventory.Classes
 {
     public class BcManufactureOrder
     {
-        DbSingleton myDb = DbSingleton.Instance;
+        private readonly DbSingleton myDb;
         private static BcManufactureOrder? instance = null;
-        private BcManufactureOrder()
+        public BcManufactureOrder(DbSingleton db)
         {
+            myDb = db;
         }
 
         // Unidad de trabajo. Guardar una orden de manufactura toca cinco tablas desde varios
@@ -22,7 +23,7 @@ namespace JoJosInventory.Classes
             {
                 if (instance == null)
                 {
-                    instance = new BcManufactureOrder();
+                    instance = new BcManufactureOrder(DbSingleton.Instance);
                 }
                 return instance;
             }

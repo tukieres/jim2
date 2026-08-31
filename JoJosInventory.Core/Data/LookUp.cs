@@ -5,8 +5,8 @@ namespace JoJosInventory.Data
 {
     public class LookUp
     {        
-        private static LookUp instance = null;
-        DbSingleton myDb = DbSingleton.Instance;
+        private static LookUp? instance = null;
+        private readonly DbSingleton myDb;
 
         public List<string> RawCategories { get; set; }
         public List<string> RawSku { get; set; }
@@ -18,8 +18,9 @@ namespace JoJosInventory.Data
         public Dictionary<int, string> ManufacturingOrdersStatusType { get; set; }
         public Dictionary<int, string> Roles { get; set; }
 
-        private LookUp()
+        public LookUp(DbSingleton db)
         {
+            myDb = db;
             Base myResult = myDb.RawCategoryGetList();
 
             if (myResult.objet is List<object>)
@@ -145,7 +146,7 @@ namespace JoJosInventory.Data
             {
                 if (instance == null)
                 {
-                    instance = new LookUp();
+                    instance = new LookUp(DbSingleton.Instance);
                 }
                 return instance;
             }

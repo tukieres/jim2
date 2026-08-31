@@ -6,8 +6,8 @@ namespace JoJosInventory.Classes
 {
     public class BcReports
     {
-        DbSingleton myDb = DbSingleton.Instance;
-        LookUp lookup = LookUp.Instance;
+        private readonly DbSingleton myDb;
+        private readonly LookUp lookup;
         private static BcReports? instance = null;
 
         public Base QuantityPrintedOnHand()
@@ -461,8 +461,10 @@ namespace JoJosInventory.Classes
             bc.objet = dout;
             return bc;
         }
-        private BcReports()
+        public BcReports(DbSingleton db, LookUp lookUp)
         {
+            myDb = db;
+            lookup = lookUp;
         }
         public static BcReports Instance
         {
@@ -470,7 +472,7 @@ namespace JoJosInventory.Classes
             {
                 if (instance == null)
                 {
-                    instance = new BcReports();
+                    instance = new BcReports(DbSingleton.Instance, LookUp.Instance);
                 }
                 return instance;
             }

@@ -5,8 +5,8 @@ namespace JoJosInventory.Classes
 {
     public class BcCustomers
     {
-        DbSingleton myDb = DbSingleton.Instance;
-        LookUp lookup = LookUp.Instance;
+        private readonly DbSingleton myDb;
+        private readonly LookUp lookup;
         private static BcCustomers? instance = null;
 
         public Base CustomerById(string id)
@@ -47,8 +47,10 @@ namespace JoJosInventory.Classes
             return b;
 
         }
-        private BcCustomers()
+        public BcCustomers(DbSingleton db, LookUp lookUp)
         {
+            myDb = db;
+            lookup = lookUp;
         }
         public static BcCustomers Instance
         {
@@ -56,7 +58,7 @@ namespace JoJosInventory.Classes
             {
                 if (instance == null)
                 {
-                    instance = new BcCustomers();
+                    instance = new BcCustomers(DbSingleton.Instance, LookUp.Instance);
                 }
                 return instance;
             }

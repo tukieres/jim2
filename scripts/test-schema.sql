@@ -181,7 +181,10 @@ CREATE TABLE dbo.Users (
     code                   NVARCHAR(50) NULL
 );
 SET IDENTITY_INSERT dbo.Users ON;
-INSERT INTO dbo.Users (Id, UserName, [Password], Email) VALUES (1, 'test', 'x', 't@t.com');
+-- Contraseña 'test'. Guardada como el MD5 en mayúsculas que produce UtilityClass.CreateMD5,
+-- para poder ejercitar el login real del arnés.
+INSERT INTO dbo.Users (Id, UserName, [Password], Email)
+VALUES (1, 'test', '098F6BCD4621D373CADE4E832627B4F6', 't@t.com');
 SET IDENTITY_INSERT dbo.Users OFF;
 
 CREATE TABLE dbo.Roles (
@@ -195,6 +198,29 @@ CREATE TABLE dbo.User_Role_Mapping (
     IdUser INT NOT NULL,
     IdRole INT NOT NULL
 );
+
+-- ACL y Roles_ACL_Mapping no estaban en el repo: el vocabulario solo existía en producción.
+-- Estos son los 9 códigos y los 2 roles reales, consultados el 2026-08-31.
+-- Los usa la subconsulta de DbSingleton.Login para derivar el ACL del usuario.
+CREATE TABLE dbo.ACL (
+    Id   INT PRIMARY KEY,
+    Code NVARCHAR(20) NOT NULL
+);
+INSERT INTO dbo.ACL (Id, Code) VALUES
+    (1,'Au'), (2,'Bm'), (3,'Pp'), (4,'Dm'), (5,'Mo'), (6,'Co'), (7,'Cc'), (8,'Cu'), (9,'Rp');
+
+CREATE TABLE dbo.Roles_ACL_Mapping (
+    IdRole INT NOT NULL,
+    IdACL  INT NOT NULL
+);
+SET IDENTITY_INSERT dbo.Roles ON;
+INSERT INTO dbo.Roles (Id, RoleName) VALUES (1, 'Administrator'), (2, 'Sales');
+SET IDENTITY_INSERT dbo.Roles OFF;
+-- Administrator: los 9. Sales: Mo, Co, Cc.
+INSERT INTO dbo.Roles_ACL_Mapping (IdRole, IdACL) VALUES
+    (1,1),(1,2),(1,3),(1,4),(1,5),(1,6),(1,7),(1,8),(1,9),
+    (2,5),(2,6),(2,7);
+INSERT INTO dbo.User_Role_Mapping (IdUser, IdRole) VALUES (1, 1);
 
 -- INSERT INTO [dbo].[Customers] ([store],[Email],[IsDelete],[City])
 CREATE TABLE dbo.Customers (

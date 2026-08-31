@@ -2214,8 +2214,12 @@ Roles ON Roles.Id = User_Role_Mapping.IdRole) AS CO WHERE UserId = {0}
 
         }
 
-        public bool Login(string user, string password)
-        {            
+        /// <summary>
+        /// Valida credenciales y devuelve la identidad, o null si no son válidas.
+        /// No guarda sesión en ningún lado: eso lo decide quien llama.
+        /// </summary>
+        public AuthenticatedUser? Login(string user, string password)
+        {
             password = UtilityClass.CreateMD5(password);
             //string query = string.Format("SELECT *  FROM [jojosInventory].[dbo].[Users] WHERE IsActive = 1 AND IsDelete = 0 AND UserName = '{0}' AND Password = '{1}'",user,password);
 
@@ -2248,37 +2252,61 @@ FROM
 WHERE
     IsActive = 1
     AND IsDelete = 0
-    AND UserName = '{0}'
-    AND Password = '{1}';",user,password);
+    AND UserName = @UserName
+    AND Password = @Password;");
+            // El usuario iba interpolado en el WHERE. Era la única puerta de autenticación de
+            // la app, así que la inyección permitía entrar como cualquiera. Parametrizado no
+            // cambia el esquema de contraseñas: se sigue comparando el MD5 de siempre.
             SqlCommand command = NewCommand(query);
+            command.Parameters.Add("@UserName", SqlDbType.NVarChar, 100).Value = user ?? string.Empty;
+            command.Parameters.Add("@Password", SqlDbType.NVarChar, 200).Value = password;
             try
             {
                 using (SqlDataReader reader = command.ExecuteReader())
                 {
                     while (reader.Read())
                     {
-                        BcLogin login = BcLogin.Instance;
-                        login.Id = reader[0].ToString();
-                        login.Username = reader[1].ToString();
-                        login.Email = reader[3].ToString();
-                        login.ACLs = reader[8].ToString();
-                        return true;
+                        // Se devuelve la identidad; ya no se escribe BcLogin desde aquí.
+                        return new AuthenticatedUser
+                        {
+                            Id = reader[0].ToString() ?? string.Empty,
+                            Username = reader[1].ToString() ?? string.Empty,
+                            Email = reader[3].ToString() ?? string.Empty,
+                            ACLs = reader[8] == DBNull.Value ? string.Empty : reader[8].ToString() ?? string.Empty,
+                        };
                     }
                 }
             }
             catch (Exception ex)
             {
-                
-                Console.WriteLine(ex.Message);                
+
+                Console.WriteLine(ex.Message);
             }
-            return false;
+            return null;
 
         }
         //************************** Instance & connections *******************************************
-        private DbSingleton()
+        /// <summary>
+        /// Para el escritorio, que crea la instancia vacía y llama a CreateConnection una vez
+        /// que descargó y descifró la cadena. Ver Login.Login_Load.
+        /// </summary>
+        public DbSingleton()
         {
         }
 
+        /// <summary>
+        /// Para la web: cada instancia abre su propia conexión, así que puede registrarse
+        /// como servicio *scoped* y no se comparte entre peticiones concurrentes.
+        /// </summary>
+        public DbSingleton(string connectionString)
+        {
+            CreateConnection(connectionString);
+        }
+
+        /// <summary>
+        /// Instancia de proceso, para la app de escritorio. La web NO debe usar esto: registra
+        /// DbSingleton en el contenedor y recibe una instancia por petición.
+        /// </summary>
         public static DbSingleton Instance
         {
             get
