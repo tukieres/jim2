@@ -58,12 +58,14 @@ builder.Services.AddAuthentication(CookieAuthenticationDefaults.AuthenticationSc
         options.Cookie.SameSite = SameSiteMode.Strict;
     });
 
-builder.Services.AddAuthorizationBuilder()
-    // Por defecto hay que estar autenticado: una página sin [Authorize] explícito no queda
-    // abierta por olvido.
-    .SetFallbackPolicy(new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
-        .RequireAuthenticatedUser()
-        .Build());
+// Aquí NO va una fallback policy. Una fallback se aplica a todo endpoint que no traiga
+// metadatos de autorización, y eso incluye los que registra Blazor: el script
+// _framework/blazor.web.js y el hub /_blazor. Con la fallback puesta, ambos respondían 302 al
+// login, el circuito nunca se establecía y ninguna pantalla interactiva llegaba a funcionar.
+//
+// La garantía de "cerrado por defecto" se mantiene, pero donde corresponde: un
+// @attribute [Authorize] en Components/Pages/_Imports.razor cubre todas las páginas, y cada
+// una añade encima su policy de ACL.
 
 // Una policy por código ACL. Cada página declara la suya.
 foreach (string code in Acl.All)
@@ -80,7 +82,14 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
-app.UseHttpsRedirection();
+// La redirección a HTTPS se activa por configuración. Forzarla siempre deja el sitio
+// inservible cuando se publica solo por HTTP: IIS redirige a un puerto que no escucha.
+// Ponerla en true en cuanto el sitio tenga certificado.
+if (app.Configuration.GetValue("Https:Redirect", false))
+{
+    app.UseHttpsRedirection();
+}
+
 app.UseStaticFiles();
 app.UseAntiforgery();
 

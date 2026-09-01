@@ -1,0 +1,5 @@
+﻿@* Toda pagina exige sesion salvo que declare [AllowAnonymous]. Antes esto lo daba una
+   fallback policy en Program.cs, pero esa politica alcanzaba tambien a los endpoints del
+   framework (_framework/blazor.web.js y el hub /_blazor) y los devolvia con 302 al login,
+   dejando la app sin circuito: ninguna pantalla interactiva llegaba a arrancar. *@
+@attribute [Authorize]

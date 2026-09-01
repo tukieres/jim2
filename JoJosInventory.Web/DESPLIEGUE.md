@@ -92,3 +92,69 @@ Si algo falla, activar el log: en `web.config`, poner `stdoutLogEnabled="true"` 
 Todo se probó contra una base de prueba reconstruida, con datos de ejemplo y un usuario. Vale
 la pena una pasada contra un respaldo de producción, comparando pantalla contra pantalla con el
 escritorio, sobre todo en órdenes de manufactura y de cliente.
+
+---
+
+# Estado real del despliegue (31-08-2026)
+
+Ya está hecho en el servidor. Lo que sigue documenta cómo quedó, no lo que hay que hacer.
+
+## Lo que está montado
+
+| Qué | Valor |
+|---|---|
+| Carpeta | `C:\inetpub\jim` |
+| Sitio IIS | `jim` |
+| Grupo de aplicaciones | `jim` — *No Managed Code*, `loadUserProfile=true`, sin reciclado periódico |
+| Enlaces | `*:8080:` y `*:80:jim.jojo-s.com` |
+| Cadena de conexión | variable de entorno del pool `ConnectionStrings__JoJosInventory` |
+
+`loadUserProfile` no es opcional: sin perfil, DataProtection no persiste las claves y cada
+reciclado del pool invalida todas las cookies de sesión.
+
+La cadena de conexión va como variable del pool y **no** en `appsettings.json`, para que no
+viaje en el repositorio ni en la carpeta publicada. Apunta a `localhost` porque SQL Server
+corre en la misma máquina.
+
+## Convivencia con lo que ya había
+
+El servidor ya servía dos sitios y ninguno se tocó:
+
+- `jojos` → `*:80:jojo-s.com`, `www.jojo-s.com` y sus equivalentes en 443
+- `ApiCredential` → `*:80:api.jojo-s.com` y `15.204.8.66:80:`
+
+Ese último enlace por IP es el catch-all del puerto 80: una petición a la IP sin host header
+conocido cae ahí. `jim` no interfiere porque solo responde a su propio host header.
+
+**El API de credenciales es crítico**: de él depende el arranque de la app de escritorio en
+todas las máquinas. Cualquier trabajo sobre IIS tiene que contar con eso.
+
+## Cuidado con `iisreset` en sesión remota
+
+`iisreset /restart` lanzado dentro de una sesión de PowerShell remota falla a medias: detiene
+IIS y luego no puede reiniciarlo, porque la propia sesión depende del servicio que acaba de
+parar. Deja los sitios caídos. Usar en su lugar:
+
+```powershell
+Start-Service WAS; Start-Service W3SVC
+Get-Website | Start-Website
+```
+
+## Redespliegue
+
+IIS mantiene bloqueados los DLL mientras la aplicación corre. El procedimiento es:
+
+1. Crear `C:\inetpub\jim\app_offline.htm` (cualquier contenido) y esperar unos segundos
+2. Copiar la carpeta `publish-iis` encima
+3. Borrar `app_offline.htm`
+4. `Restart-WebAppPool -Name jim`
+
+## Lo que falta
+
+1. **DNS.** Hace falta un registro A `jim.jojo-s.com` → `15.204.8.66`. No hay comodín, así que
+   hoy el sitio solo responde si se fuerza la cabecera `Host`.
+2. **HTTPS.** El sitio va por HTTP en claro y las contraseñas son MD5: la contraseña viaja sin
+   cifrar por la red. Hay que emitir un certificado para `jim.jojo-s.com`, añadir el enlace
+   443 y poner `Https:Redirect` a `true` en la configuración.
+3. **Puerto 8080.** No hay regla de firewall que lo permita desde fuera; solo sirve dentro del
+   servidor. Es deliberado: el acceso real es por el 80 con host header, una vez exista el DNS.
