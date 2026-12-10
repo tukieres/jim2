@@ -142,7 +142,7 @@
             lblVersion.Name = "lblVersion";
             lblVersion.Size = new Size(87, 13);
             lblVersion.TabIndex = 8;
-            lblVersion.Text = "Version: 260831";
+            lblVersion.Text = "Version: 261210";
             // 
             // Login
             // 
