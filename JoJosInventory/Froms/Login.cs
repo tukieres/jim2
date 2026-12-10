@@ -68,13 +68,16 @@ namespace JoJosInventory.Froms
         private async void Login_Load(object sender, EventArgs e)
         {
             this.Cursor = Cursors.WaitCursor;
-            if (!UtilityClass.CheckInternetConnection())
+            // Antes se comprobaba la red con un ping a 8.8.8.8, pero muchas redes bloquean ICMP
+            // y el login se cerraba aunque hubiera conexión. Lo que importa es llegar a esta API.
+            string? result = await UtilityClass.GetApiDataAsync("http://15.204.8.66/credentials");
+            if (string.IsNullOrEmpty(result))
             {
                 this.Cursor = Cursors.Default;
                 MessageBox.Show("There is no connection to the network,\r\nPlease try again later", "No network connection", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 this.Close();
+                return;
             }
-            string result = await UtilityClass.GetApiDataAsync("http://15.204.8.66/credentials");
             result = EncryptionHelper.DecryptString(result);
             //myDb.CreateConnection("Server=15.204.8.66;Database=jojosInventory;User Id=jim;Password=Jim123456++;");
             myDb.CreateConnection(result.ToString());

@@ -41,8 +41,13 @@ namespace JoJosInventory.Classes
                     string responseBody = await response.Content.ReadAsStringAsync();
                     return responseBody;
                 }
-                catch (HttpRequestException e)
+                catch (HttpRequestException)
                 {
+                    return null;
+                }
+                catch (TaskCanceledException)
+                {
+                    // timeout
                     return null;
                 }
             }
